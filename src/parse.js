@@ -39,6 +39,27 @@ class Collector {
     this.star = false;
     this.exportedNames = new Set();
     this.defaultName = null;
+    this.types = new Map(); // `<symbol index> name` or `<container>.name` -> declared type
+  }
+
+  /** Remember a variable's declared type, so `order.save()` can be traced to `Order.save`. */
+  typed(key, text) {
+    const type = /^[*&]?([\w.]+)(?:<.*>|\[.*\])?$/s.exec((text ?? '').replace(/^:\s*/, '').replace(/\s*\|\s*(null|undefined|None)$/, '')
+      .replace(/^(?:typing\.)?Optional\[(.+)\]$/, '$1').trim())?.[1];
+    if (!type) return;
+    this.types.set(key, this.types.has(key) && this.types.get(key) !== type ? null : type);
+  }
+
+  variable(scope, name, type) { if (name && type) this.typed(`${scope.from} ${name}`, type); }
+
+  field(container, name, type) { if (container && name && type) this.typed(`${container}.${name}`, type); }
+
+  typeOf(ref) {
+    if (!ref.qualifier || ref.qualifier === 'this' || ref.qualifier === 'super') return null;
+    if (ref.qualifier.startsWith('.')) return ref.container ? this.types.get(ref.container + ref.qualifier) : null;
+    // Java and similar languages reach fields without `this`.
+    return this.types.get(`${ref.from} ${ref.qualifier}`) ?? this.types.get(`null ${ref.qualifier}`)
+      ?? (ref.container && this.handler.bareFields ? this.types.get(`${ref.container}.${ref.qualifier}`) : null);
   }
 
   /** Add a symbol and return its index. `range` is the node whose lines are reported. */
@@ -48,6 +69,7 @@ class Collector {
     if (bodyNode && bodyNode.startIndex > node.startIndex) {
       signature = signature.slice(0, bodyNode.startIndex - node.startIndex);
     }
+    signature = signature.replace(/\/\*.*?\*\/|(^|\s)\/\/[^\n]*/gs, ' ').replace(/^(\s*@[\w.]+(\([^)]*\))?\s)+/, '');
     signature = signature.replace(/\s+/g, ' ').trim().replace(/\s*(=>|[{:=])$/, '');
     if (signature.length > 160) signature = signature.slice(0, 157) + '...';
     this.symbols.push({
@@ -58,14 +80,14 @@ class Collector {
   }
 
   ref(node, scope, kind, name, qualifier = null, source = null) {
-    this.refs.push({ from: scope.from, name, qualifier, kind, line: node.startPosition.row + 1, source });
+    this.refs.push({ from: scope.from, container: scope.container, name, qualifier, kind, line: node.startPosition.row + 1, source });
   }
 
-  /** Record an import binding. `local` is null for side-effect and star imports. */
-  import(node, source, name, local, kind = 'import') {
+  /** Record an import binding. `local` is null for side-effect and star imports; `alias` is the name re-exported. */
+  import(node, source, name, local, kind = 'import', alias = null) {
     if (local && kind === 'import') this.imports.set(local, { source, name });
     if (name === '*' && !local && kind === 'import') this.star = true;
-    this.refs.push({ from: null, name, qualifier: null, kind, line: node.startPosition.row + 1, source });
+    this.refs.push({ from: null, name, qualifier: alias, kind, line: node.startPosition.row + 1, source });
   }
 
   visit(node, scope) {
@@ -88,8 +110,14 @@ class Collector {
     const seen = new Set();
     this.refs = this.refs.filter((r) => {
       if (r.kind !== 'import' && r.kind !== 'reexport') {
-        const bound = this.imports.get(r.qualifier ?? r.name);
-        if (bound) {
+        const type = this.typeOf(r);
+        const [, pkg, typeName] = /^(?:(.+)\.)?(\w+)$/.exec(type ?? '') ?? [];
+        const bound = this.imports.get(type ? pkg ?? typeName : r.qualifier ?? r.name);
+        if (type) {
+          // A leading colon marks a type we are certain of, as opposed to a variable name.
+          r.source = bound?.source ?? null;
+          r.qualifier = `:${bound && !pkg && bound.name !== '*' ? bound.name : typeName}`;
+        } else if (bound) {
           r.source = bound.source;
           if (!r.qualifier) r.name = bound.name;
           else r.qualifier = bound.name === '*' ? null : bound.name;

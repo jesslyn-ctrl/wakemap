@@ -1,6 +1,6 @@
 # F05: Session memory
 
-Status: draft
+Status: done in v0.1.0
 
 ## Behavior
 
@@ -9,6 +9,7 @@ Status: draft
 - The freed budget goes to other items.
 - `--fresh` shows everything again and resets that session's record.
 - Changed source is shown again and marked `changed since last shown`.
+- Code that was too long to show is not recorded as shown.
 - Entries expire after 24 hours.
 
 ## Edge cases

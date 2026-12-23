@@ -1,6 +1,6 @@
 # F03: Git history
 
-Status: draft
+Status: done in v0.1.0
 
 ## Behavior
 

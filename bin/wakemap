@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+const [major, minor] = process.versions.node.split('.').map(Number);
+if (major < 22 || (major === 22 && minor < 13)) {
+  console.error(`wakemap needs Node 22.13 or later; this is ${process.versions.node}`);
+  process.exit(2);
+}
+// node:sqlite still announces itself as experimental on some versions.
+const { emitWarning } = process;
+process.emitWarning = (warning, ...rest) => {
+  if (!/SQLite/.test(String(warning?.message ?? warning))) emitWarning.call(process, warning, ...rest);
+};
+process.stdout.on('error', (error) => { if (error.code !== 'EPIPE') throw error; });
+const { main } = await import('../src/cli.js');
+process.exitCode = await main(process.argv.slice(2));

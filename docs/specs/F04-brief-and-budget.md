@@ -1,10 +1,10 @@
 # F04: Brief and token budget
 
-Status: draft
+Status: done in v0.1.0
 
 ## Behavior
 
-`wakemap brief <target>` accepts a file path, a symbol, or a plain question. It tries them in that order; a question uses the top 3 full-text matches as targets.
+`wakemap brief <target>` accepts a file path, a symbol, or a plain question. It tries them in that order; a question uses up to 3 of the best matches that do not overlap as targets.
 
 The output has the target's source first, then other items by rank, each with location, signature and reason:
 
@@ -20,6 +20,7 @@ The output has the target's source first, then other items by rank, each with lo
 
 - `--budget N` sets the limit. The default is 1,200 and the minimum is 200.
 - Tokens are estimated as characters divided by 3.5, and the whole output counts, including the footer. F07 checks this estimate against a real tokenizer.
+- Target source may use up to 60% of the budget, so there is always room for what to read next.
 - Items are dropped whole, lowest rank first.
 - `--json` prints the same content as data.
 

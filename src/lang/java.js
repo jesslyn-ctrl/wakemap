@@ -2,6 +2,7 @@ import { member } from '../parse.js';
 
 export const looseUses = false;
 export const packageScope = true;
+export const bareFields = true;
 
 const KINDS = {
   class_declaration: 'class', interface_declaration: 'interface', enum_declaration: 'enum',
@@ -53,7 +54,18 @@ export function enter(node, scope, out) {
       out.children(node, { ...scope, from }, name);
       return false;
     }
+    case 'formal_parameter':
+      out.variable(scope, name?.text, node.childForFieldName('type').text);
+      return undefined;
+    case 'local_variable_declaration':
+      for (const d of node.childrenForFieldName('declarator')) {
+        const value = d.childForFieldName('value');
+        const type = node.childForFieldName('type').text;
+        out.variable(scope, d.childForFieldName('name').text, type !== 'var' ? type : value?.type === 'object_creation_expression' ? value.childForFieldName('type').text : null);
+      }
+      return undefined;
     case 'field_declaration':
+      for (const d of node.childrenForFieldName('declarator')) out.field(scope.container, d.childForFieldName('name').text, node.childForFieldName('type').text);
       if (/\bstatic\b/.test(modifiers(node)) && /\bfinal\b/.test(modifiers(node))) {
         for (const d of node.childrenForFieldName('declarator')) {
           out.symbol({ node, name: d.childForFieldName('name').text, kind: 'const', parent: scope.container, exported: /\bpublic\b/.test(modifiers(node)), body: null });

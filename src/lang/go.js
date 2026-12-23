@@ -2,6 +2,7 @@ import { member } from '../parse.js';
 
 export const looseUses = true; // handlers such as `h.Create` are often passed as values
 export const packageScope = true;
+export const bareFields = false;
 
 const BUILTIN = new Set(('append cap clear close complex copy delete imag len make max min new panic print println real recover '
   + 'any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr nil true false').split(' '));
@@ -45,17 +46,30 @@ export function enter(node, scope, out) {
       const kind = { struct_type: 'struct', interface_type: 'interface' }[type?.type] ?? 'type';
       const only = node.parent.namedChildren.length === 1;
       const from = out.symbol({ node, range: only ? node.parent : node, name: name.text, kind, exported: exported(name.text), body: kind === 'type' ? null : type.namedChild(0) });
-      out.children(node, { ...scope, from }, name);
+      out.children(node, { ...scope, from, container: name.text }, name);
       return false;
     }
     case 'field_declaration':
       if (!name) embed(node, scope, out);
+      for (const n of node.childrenForFieldName('name')) out.field(scope.container, n.text, node.childForFieldName('type').text);
       return undefined;
+    case 'parameter_declaration':
+      for (const n of node.childrenForFieldName('name')) out.variable(scope, n.text, node.childForFieldName('type').text);
+      return undefined;
+    case 'short_var_declaration': {
+      const [left, right] = [node.childForFieldName('left'), node.childForFieldName('right')];
+      if (left.namedChildren.length === 1 && right.namedChildren.length === 1) {
+        const value = right.namedChild(0).type === 'unary_expression' ? right.namedChild(0).childForFieldName('operand') : right.namedChild(0);
+        if (value?.type === 'composite_literal') out.variable(scope, left.text, value.childForFieldName('type').text);
+      }
+      return undefined;
+    }
     case 'type_elem':
       if (node.namedChildren.length === 1) embed(node, scope, out);
       return undefined;
     case 'const_spec':
     case 'var_spec': {
+      for (const n of node.childrenForFieldName('name')) out.variable(scope, n.text, node.childForFieldName('type')?.text);
       if (!top) return undefined;
       let from = null;
       const names = node.childrenForFieldName('name').filter((n) => n.type === 'identifier' && n.text !== '_');

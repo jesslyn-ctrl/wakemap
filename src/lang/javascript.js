@@ -3,6 +3,7 @@ import { member } from '../parse.js';
 
 export const looseUses = false;
 export const packageScope = false;
+export const bareFields = false;
 
 const FUNCTION_VALUES = new Set(['arrow_function', 'function_expression', 'generator_function']);
 const unquote = (node) => node.text.slice(1, -1);
@@ -47,15 +48,17 @@ function exportStatement(node, scope, out) {
     if (!clause) out.import(node, source, '*', null, 'reexport');
     else for (const s of clause.namedChildren) {
       const name = s.childForFieldName('name');
-      if (name) out.import(node, source, name.text, null, 'reexport');
+      if (name) out.import(node, source, name.text, null, 'reexport', s.childForFieldName('alias')?.text);
     }
     return;
   }
   if (clause) {
     for (const s of clause.namedChildren) {
       const name = s.childForFieldName('name')?.text;
-      if (s.childForFieldName('alias')?.text === 'default') out.defaultName = name;
+      const alias = s.childForFieldName('alias')?.text;
+      if (alias === 'default') out.defaultName = name;
       else if (name) out.exportedNames.add(name);
+      if (alias && alias !== 'default') out.import(node, '', name, null, 'reexport', alias); // from this very file
     }
     return;
   }
@@ -103,8 +106,17 @@ function variables(node, scope, out) {
         exported: Boolean(scope.exported), body: value?.childForFieldName('body') ?? null,
       });
     }
+    declared(d, { ...scope, from: null }, out);
     out.children(d, { from, container: scope.container, self: null }, name);
   }
+}
+
+const newType = (value) => (value?.type === 'new_expression' ? value.childForFieldName('constructor').text : null);
+
+/** Note the type of `const x: T` or `const x = new T()`. */
+function declared(node, scope, out) {
+  const type = node.childForFieldName('type')?.text ?? newType(node.childForFieldName('value'));
+  out.variable(scope, node.childForFieldName('name').text, type);
 }
 
 export function enter(node, scope, out) {
@@ -164,6 +176,7 @@ export function enter(node, scope, out) {
     case 'field_definition': {
       const key = name() ?? node.childForFieldName('property');
       const value = node.childForFieldName('value');
+      out.field(scope.container, key?.text, node.childForFieldName('type')?.text ?? newType(value));
       if (!scope.container || !key || !value || !FUNCTION_VALUES.has(value.type)) return undefined;
       const from = out.symbol({ node, name: key.text, kind: 'method', parent: scope.container, body: value.childForFieldName('body') });
       out.children(node, { ...scope, from }, key);
@@ -187,7 +200,17 @@ export function enter(node, scope, out) {
       out.visit(value, { from, container: parent, self: null });
       return false;
     }
+    case 'required_parameter':
+    case 'optional_parameter': {
+      const type = node.childForFieldName('type')?.text;
+      const pattern = node.childForFieldName('pattern')?.text;
+      out.variable(scope, pattern, type);
+      // constructor(private orders: OrderStore) also declares a field.
+      if (/^(private|public|protected|readonly)\b/.test(node.text)) out.field(scope.container, pattern, type);
+      return undefined;
+    }
     case 'variable_declarator': {
+      declared(node, scope, out);
       const source = requireSource(node.childForFieldName('value'));
       if (source !== null) out.import(node, source, '*', name().type === 'identifier' ? name().text : null);
       return undefined;

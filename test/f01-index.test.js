@@ -97,7 +97,7 @@ const Max = 3
   assert.deepEqual(refs(r), [
     '- import * from example.com/app/store', 'Service inherit Base', 'Service type Base',
     'Service type Repo from example.com/app/store', 'Save type Input', 'Save call this.check',
-    'Save call .repo.Put', 'New type Service', 'New call router.Handle', 'New use h.Create',
+    'Save call :Repo.Put from example.com/app/store', 'New type Service', 'New call router.Handle', 'New use h.Create',
   ]);
 });
 

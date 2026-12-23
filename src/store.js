@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { hashText } from './parse.js';
 
-const VERSION = '1';
+const VERSION = '2';
 const SCHEMA = `
   CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
   CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT UNIQUE, lang TEXT, size INTEGER, mtime TEXT,
@@ -22,6 +22,7 @@ const SCHEMA = `
   CREATE VIRTUAL TABLE symbol_search USING fts5(words);
   CREATE TABLE file_commits(path TEXT PRIMARY KEY, commits INTEGER) WITHOUT ROWID;
   CREATE TABLE file_pairs(path_a TEXT, path_b TEXT, together INTEGER, PRIMARY KEY(path_a, path_b)) WITHOUT ROWID;
+  CREATE INDEX file_pairs_b ON file_pairs(path_b);
   CREATE TABLE shown(session TEXT, symbol_key TEXT, hash TEXT, shown_at INTEGER, PRIMARY KEY(session, symbol_key)) WITHOUT ROWID;
 `;
 

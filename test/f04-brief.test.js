@@ -1,0 +1,116 @@
+import { repo, commit, CLI } from './helpers.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const run = (root, ...args) => {
+  const r = spawnSync(process.execPath, [CLI, '-C', root, 'brief', ...args], { encoding: 'utf8' });
+  return { code: r.status, out: r.stdout.replace(/\n$/, ''), err: r.stderr.trim() };
+};
+const data = (root, ...args) => JSON.parse(run(root, ...args, '--json').out);
+
+function shop() {
+  const version = (i) => ({
+    'src/service.ts': `import { save } from './store';\nexport function createOrder(id: string) {\n  return save(id, ${i});\n}\n`,
+    'src/store.ts': `export function save(id: string, n: number) { return ${i}; }\n`,
+    'db/orders.sql': `-- v${i}\nselect 1;\n`,
+  });
+  const root = repo({
+    ...version(0),
+    'src/api.ts': "import { createOrder } from './service';\nexport function post() { createOrder('1'); }\nexport function route() { post(); }\n",
+    'src/bulk.ts': "import { createOrder } from './service';\nexport const all = () => ['1'].map(createOrder);\n",
+    'src/service.test.ts': "import { createOrder } from './service';\ntest('x', () => { createOrder('1'); });\n",
+  });
+  for (let i = 1; i < 4; i++) commit(root, version(i));
+  return root;
+}
+const root = shop();
+
+test('the brief: target source, reasons, tests, history and footer', () => {
+  const { out, code } = run(root, 'createOrder');
+  assert.equal(code, 0);
+  assert.equal(out, `target  src/service.ts:2-4  function createOrder(id: string)
+export function createOrder(id: string) {
+  return save(id, 3);
+}
+
+read next
+src/store.ts:1-1  function save(id: string, n: number)  changed together in 4 of 4 commits; called by createOrder
+src/api.ts:2-2  function post()  calls createOrder
+src/bulk.ts:2-2  all = ()  uses createOrder
+db/orders.sql:1-2  file  changed together in 4 of 4 commits
+src/service.test.ts:1-2  file  tests createOrder
+src/api.ts:3-3  function route()  calls post
+
+~154 of 1200 tokens | history: ok`);
+});
+
+test('two signals outrank one', () => {
+  const store = (d) => d.next.find((n) => n.name === 'save');
+  assert.ok(store(data(root, 'createOrder')).score > store(data(root, 'createOrder', '--no-history')).score);
+});
+
+test('--no-history cites no history', () => {
+  const { out } = run(root, 'createOrder', '--no-history');
+  assert.doesNotMatch(out, /changed together/);
+  assert.match(out, /history: unavailable \(turned off\)/);
+});
+
+test('files, paths relative to the current folder, and questions', () => {
+  assert.equal(data(root, 'src/service.ts').targets[0].path, 'src/service.ts');
+  const inside = spawnSync(process.execPath, [CLI, 'brief', 'service.ts', '--json'], { cwd: join(root, 'src'), encoding: 'utf8' });
+  assert.equal(JSON.parse(inside.stdout).targets[0].path, 'src/service.ts');
+  assert.equal(data(root, 'where are orders created?').targets[0].name, 'createOrder');
+});
+
+test('unknown and ambiguous targets', () => {
+  const none = run(root, 'zzzzzzzz');
+  assert.deepEqual([none.code, none.out], [1, '']);
+  assert.match(none.err, /plain text search/);
+  const two = repo({ 'a.ts': 'export function x() {}', 'b.ts': 'export function x() {}' });
+  assert.equal(run(two, 'x').code, 2);
+  assert.equal(run(two, 'b.ts:x').code, 0);
+  assert.equal(run(root, 'createOrder', '--budget', '100').code, 2);
+});
+
+test('the budget holds from 200 to 5000 tokens, and dropped items are the lowest ranked', () => {
+  const files = { 'big.ts': `export class Big {\n${Array.from({ length: 80 }, (_, i) => `  method${i}(value: string) {\n    return value + ${i};\n  }`).join('\n')}\n}\n` };
+  for (let i = 0; i < 80; i++) files[`callers/caller${i}.ts`] = `import { Big } from '../big';\nexport function caller${i}(b: Big) { b.method${i}('x'); }\n`;
+  const big = repo(files);
+  const full = data(big, 'Big', '--budget', '100000').next.map((n) => n.name);
+  assert.equal(full.length, 80);
+  for (const target of ['Big', 'big.ts', 'Big.method3', 'method caller value']) {
+    for (const budget of [200, 201, 333, 700, 1200, 2500, 5000]) {
+      const { out } = run(big, target, '--budget', String(budget));
+      const claimed = Number(/~(\d+) of/.exec(out)[1]);
+      assert.ok(out.length / 3.5 <= budget, `${target} at ${budget}: ${out.length / 3.5}`);
+      assert.ok(Math.abs(claimed - out.length / 3.5) <= 2, `${target} at ${budget} claims ${claimed}`);
+    }
+  }
+  const some = data(big, 'Big', '--budget', '1500');
+  assert.deepEqual(some.next.map((n) => n.name), full.slice(0, some.next.length));
+  assert.equal(some.next.length + some.leftOut, 80);
+  assert.equal(some.targets[0].source, undefined);
+  assert.equal(some.targets[0].outline.length + some.targets[0].membersLeftOut, 80);
+});
+
+test('every line range matches the file on disk', () => {
+  for (const item of data(root, 'createOrder').next) {
+    const rows = readFileSync(join(root, item.path), 'utf8').split('\n').slice(item.start - 1, item.end);
+    if (item.name) assert.ok(rows[0].includes(item.name), item.path);
+    assert.ok(item.reasons.length > 0);
+  }
+});
+
+test('the same state gives the same output', () => {
+  assert.equal(run(root, 'createOrder').out, run(root, 'createOrder').out);
+});
+
+test('an edit shows up in the very next brief', () => {
+  const live = repo({ 'a.ts': 'export function a() { return 1; }\n' });
+  run(live, 'a');
+  commit(live, { 'a.ts': '\nexport function a() { return 2; }\n' });
+  assert.match(run(live, 'a').out, /a\.ts:2-2[^]*return 2/);
+});

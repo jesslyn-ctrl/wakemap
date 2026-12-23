@@ -53,9 +53,10 @@ References are stored by name and resolved when queried, so editing one file nev
 1. a symbol in the same file
 2. a symbol in a file that this file imports
 3. a symbol in the same package or directory (Go and Java)
-4. the only symbol with that name in the repository, marked `likely`
+4. for `x.name()`, the member `name` of `x`'s declared type, including inherited members
+5. for `x.name()` with no known type, a type whose name matches `x`, or else the only member with that name in the repository; marked `likely`
 
-If several candidates remain, the reference is counted as ambiguous and not shown as a link.
+Rule 5 ignores names that built-in types share, such as `map` and `get`. If several candidates remain, the reference is counted as unclear and not shown as a link. A call to an interface method is also a `likely` call to each implementation. There is no type inference: `x := build()` leaves the type of `x` unknown.
 
 ## Ranking
 
@@ -66,8 +67,9 @@ Each signal gives an item a weight from 0 to 1:
 - test that references the target: 0.7
 - changes together: 0.7 x confidence
 - direct callee: 0.6
-- file that imports the target's file: 0.4
-- caller of a caller: 0.3
+- code that names the target only as a type, or a type the target uses: 0.5
+- file that imports the target: 0.4
+- caller of a calling function: 0.3
 
 Items with several signals combine them as `1 - product(1 - weight)`, so agreement raises the rank. A `likely` link has its weight halved. Ties sort by path, then line, so output is repeatable. The weights are starting values; F07 may change them, and any change is recorded in an ADR.
 

@@ -2,6 +2,7 @@ import { member } from '../parse.js';
 
 export const looseUses = false;
 export const packageScope = false;
+export const bareFields = false;
 
 function target(out, node, scope, kind) {
   if (node?.type === 'identifier') out.ref(node, scope, kind, node.text);
@@ -48,8 +49,19 @@ export function enter(node, scope, out) {
       out.children(node, { from, container: scope.container, self: null }, name);
       return false;
     }
+    case 'typed_parameter':
+    case 'typed_default_parameter':
+      out.variable(scope, (name ?? node.namedChild(0)).text, node.childForFieldName('type').text);
+      return undefined;
     case 'assignment': {
       const left = node.childForFieldName('left');
+      const right = node.childForFieldName('right');
+      const made = right?.type === 'call' && /(^|\.)[A-Z]\w*$/.test(right.childForFieldName('function').text) ? right.childForFieldName('function').text : null;
+      const type = node.childForFieldName('type')?.text ?? made;
+      if (left?.type === 'identifier') {
+        if (scope.classBody) out.field(scope.container, left.text, type);
+        else out.variable(scope, left.text, type);
+      } else if (/^self\.\w+$/.test(left?.text)) out.field(scope.container, left.text.slice(5), type);
       if (!top || left?.type !== 'identifier' || node.parent.parent?.type !== 'module') return undefined;
       const from = out.symbol({ node, name: left.text, kind: 'const', exported: !left.text.startsWith('_'), body: null });
       out.children(node, { ...scope, from }, left);
