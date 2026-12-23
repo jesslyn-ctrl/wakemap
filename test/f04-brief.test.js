@@ -41,10 +41,10 @@ src/store.ts:1-1  function save(id: string, n: number)  changed together in 4 of
 src/api.ts:2-2  function post()  calls createOrder
 src/bulk.ts:2-2  all = ()  uses createOrder
 db/orders.sql:1-2  file  changed together in 4 of 4 commits
-src/service.test.ts:1-2  file  tests createOrder
+src/service.test.ts:1-2  file  tests createOrder in line 2
 src/api.ts:3-3  function route()  calls post
 
-~154 of 1200 tokens | history: ok`);
+~156 of 1200 tokens | history: ok`);
 });
 
 test('two signals outrank one', () => {
@@ -63,6 +63,23 @@ test('files, paths relative to the current folder, and questions', () => {
   const inside = spawnSync(process.execPath, [CLI, 'brief', 'service.ts', '--json'], { cwd: join(root, 'src'), encoding: 'utf8' });
   assert.equal(JSON.parse(inside.stdout).targets[0].path, 'src/service.ts');
   assert.equal(data(root, 'where are orders created?').targets[0].name, 'createOrder');
+});
+
+test('text mentions and dropped items keep their path', () => {
+  const files = { 'a.ts': 'export function shipOrder() {}\n', 'docs/guide.md': 'Call `shipOrder` first.\n', 'notes.md': 'shipOrders is another word\n', 'yarn.lock': 'shipOrder\n' };
+  for (let i = 10; i < 60; i++) files[`c${i}.ts`] = `import { shipOrder } from './a';\nexport function call${i}() { shipOrder(); }\n`;
+  const many = repo(files);
+  const small = data(many, 'shipOrder', '--budget', '600');
+  const paths = [...small.next, ...small.also].map((n) => n.path);
+  assert.equal(new Set(paths).size, paths.length);
+  assert.ok(small.also.length > 10);
+  assert.deepEqual(data(many, 'shipOrder', '--budget', '5000').also, [{ path: 'docs/guide.md', why: 'text' }]);
+  assert.match(run(many, 'shipOrder', '--budget', '5000').out, /^also mentioned in: docs\/guide\.md$/m);
+});
+
+test('tests are named, not just their file', () => {
+  const go = repo({ 'a.go': 'package a\nfunc Add() {}\n', 'a_test.go': `package a\n${[1, 2, 3, 4, 5].map((i) => `func TestAdd${i}() { Add() }\n`).join('')}` });
+  assert.match(run(go, 'Add').out, /^a_test\.go:1-6 {2}file {2}tests Add in TestAdd1:2, TestAdd2:3, TestAdd3:4, TestAdd4:5 and 1 more$/m);
 });
 
 test('unknown and ambiguous targets', () => {

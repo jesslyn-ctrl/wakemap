@@ -14,13 +14,14 @@ The output has the target's source first, then other items by rank, each with lo
     read next
     src/orders/controller.ts:18-31  postOrder(req, res)  calls target
     migrations/004_orders.sql:1-44  file  changed together in 8 of 10 commits
-    tests/orders.test.ts:12-60      file  tests target
+    tests/orders.test.ts:1-60       file  tests target in line 12
 
     ~640 of 1200 tokens | 4 lower-ranked items left out | history: ok
 
 - `--budget N` sets the limit. The default is 1,200 and the minimum is 200.
 - Tokens are estimated as characters divided by 3.5, and the whole output counts, including the footer. F07 checks this estimate against a real tokenizer.
 - Target source may use up to 60% of the budget, so there is always room for what to read next.
+- A test file names up to 4 of the tests that touch the target, with their lines.
 - Items are dropped whole, lowest rank first.
 - `--json` prints the same content as data.
 

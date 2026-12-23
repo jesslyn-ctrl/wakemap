@@ -17,6 +17,7 @@ export function rank(graph, targets, { history = true } = {}) {
   const targetFiles = new Map(); // file -> the imported names that matter, or null for all
   let ambiguous = 0;
 
+  const spots = new Map(); // test file -> the tests inside it that touch the target
   const signal = (file, symbol, type, weight, reason) => {
     const key = symbol ? `s${symbol.id}` : `f${file.path}`;
     if (!items.has(key)) items.set(key, { path: file.path, symbol, signals: new Map() });
@@ -46,8 +47,12 @@ export function rank(graph, targets, { history = true } = {}) {
         if (whole && source.id === file.id) continue;
         const sure = likely ? 'likely ' : '';
         const half = likely ? 0.5 : 1;
-        if (source.is_test && !file.is_test) signal(source, null, 'test', WEIGHTS.test * half, `${sure}tests ${name ?? label(s)}`);
-        else {
+        if (source.is_test && !file.is_test) {
+          if (!spots.has(source.path)) spots.set(source.path, new Map());
+          const spot = from ? `${label(from)}:${from.start_line}` : `line ${ref.line}`;
+          if (!likely || !spots.get(source.path).has(spot)) spots.get(source.path).set(spot, likely);
+          signal(source, null, 'test', WEIGHTS.test * half, `${sure}tests ${name ?? label(s)}`);
+        } else {
           signal(source, from, 'in', WEIGHTS[ref.kind] * half, `${sure}${VERB[ref.kind]} ${label(s)}`);
           if (['function', 'method'].includes(from?.kind) && !likely && (ref.kind === 'call' || ref.kind === 'use')) callers.push(from);
         }
@@ -82,9 +87,13 @@ export function rank(graph, targets, { history = true } = {}) {
     }
   }
 
+  const at = (path) => {
+    const all = [...spots.get(path)].sort((a, b) => a[1] - b[1]).map(([spot]) => spot); // certain ones first
+    return ` in ${all.slice(0, 4).join(', ')}${all.length > 4 ? ` and ${all.length - 4} more` : ''}`;
+  };
   const list = [...items.values()].map((item) => ({
     path: item.path, symbol: item.symbol, score: scoreOf(item),
-    reasons: [...item.signals.values()].sort((a, b) => b.weight - a.weight).map((s) => s.reason),
+    reasons: [...item.signals].sort(([, a], [, b]) => b.weight - a.weight).map(([type, s]) => (type === 'test' ? s.reason + at(item.path) : s.reason)),
   }));
   list.sort((a, b) => b.score - a.score || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
     || (a.symbol?.start_line ?? 0) - (b.symbol?.start_line ?? 0) || (a.symbol?.id ?? 0) - (b.symbol?.id ?? 0));

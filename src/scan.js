@@ -14,7 +14,7 @@ export const MAX_BYTES = 512 * 1024;
 export const langOf = (path) => LANGS[/\.([a-z]+)$/.exec(path)?.[1]] ?? null;
 
 export function isTest(path) {
-  return /\.(test|spec)\.[a-z]+$|(^|\/)__tests__\/|_test\.(go|py)$|(^|\/)test_[^/]*\.py$|Tests?\.java$|(^|\/)src\/test\//.test(path);
+  return /\.(test|spec)\.[a-z]+$|(^|\/)(__tests__|tests?)\/|_test\.(go|py)$|(^|\/)test_[^/]*\.py$|Tests?\.java$/.test(path);
 }
 
 /** Run git in `root`; returns stdout, or null when git fails. */

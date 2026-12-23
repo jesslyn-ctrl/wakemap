@@ -3,11 +3,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { label } from './query.js';
 import { rank } from './rank.js';
+import { mentions, searchNames } from './mentions.js';
 
 export const CHARS_PER_TOKEN = 3.5;
 export const MIN_BUDGET = 200;
 export const DEFAULT_BUDGET = 1200;
 const SOURCE_SHARE = 0.6; // of the budget, so there is always room for what to read next
+const ALSO_SHARE = 0.2; // of the budget, for paths alone
 
 export const estimate = (text) => Math.ceil(text.length / CHARS_PER_TOKEN);
 const short = (text, max) => (text.length > max ? `${text.slice(0, max - 3)}...` : text);
@@ -45,7 +47,7 @@ export function brief(graph, root, targets, { budget = DEFAULT_BUDGET, history, 
   const push = (...rows) => { out.push(...rows); used += cost(rows); };
   const footer = (left) => {
     const parts = [`~${budget} of ${budget} tokens`]; // the real figure is never longer
-    if (left) parts.push(`${left} lower-ranked items left out`);
+    if (left) parts.push(`${left} lower-ranked items without detail`);
     parts.push(`history: ${history.status}${history.reason ? ` (${history.reason})` : ''}`);
     if (ambiguous) parts.push(`${ambiguous} unclear references not shown`);
     if (skipped) parts.push(`${skipped} files skipped`);
@@ -100,6 +102,32 @@ export function brief(graph, root, targets, { budget = DEFAULT_BUDGET, history, 
     data.targets.push(entry);
   }
 
+  // Files worth knowing about that get a path but no detail.
+  const inText = mentions(root, searchNames(graph, targets)).map((m) => m.path);
+  const known = new Set(targets.map((t) => (t.file ?? graph.files.get(t.symbol.file_id)).path));
+  const alsoLimit = Math.floor(maxChars * ALSO_SHARE);
+  const tail = (rest) => {
+    const listed = new Set([...known, ...data.next.map((n) => n.path)]);
+    const rows = [];
+    const picked = [];
+    let left = Math.min(alsoLimit, room() - 1);
+    for (const [title, why, paths] of [['also related: ', 'related', rest.map((i) => i.path)], ['also mentioned in: ', 'text', inText]]) {
+      const fresh = [];
+      left -= title.length + 1;
+      for (const path of paths) {
+        if (listed.has(path)) continue;
+        if (path.length + 2 > left) break;
+        left -= path.length + 2;
+        listed.add(path);
+        fresh.push(path);
+        picked.push({ path, why });
+      }
+      if (fresh.length) rows.push(title + fresh.join(', '));
+    }
+    return { rows, picked };
+  };
+  const reserve = cost(tail(items).rows);
+
   let shown = 0;
   for (const item of items) {
     const s = item.symbol;
@@ -107,11 +135,15 @@ export function brief(graph, root, targets, { budget = DEFAULT_BUDGET, history, 
     if (!end) { shown++; continue; } // listed by history but empty or gone from disk
     const row = `${item.path}:${s ? s.start_line : 1}-${end}  ${s ? short(s.signature, 90) : 'file'}  ${item.reasons.join('; ')}`;
     const rows = data.next.length ? [row] : ['', 'read next', row];
-    if (cost(rows) > room()) break;
+    if (cost(rows) > room() - reserve) break;
     push(...rows);
     shown++;
     data.next.push({ path: item.path, start: s ? s.start_line : 1, end, name: s ? label(s) : null, signature: s?.signature ?? null, score: Number(item.score.toFixed(3)), reasons: item.reasons });
   }
+
+  const also = tail(items.slice(shown));
+  if (also.rows.length) push('', ...also.rows);
+  data.also = also.picked;
 
   const left = items.length - shown;
   let last = footer(left);

@@ -157,7 +157,7 @@ test('a syntax error keeps the symbols that parsed', async () => {
 });
 
 test('tests are recognised by path', () => {
-  for (const p of ['a.test.ts', 'x/b.spec.js', '__tests__/a.ts', 'a/b_test.go', 'test_a.py', 'a_test.py', 'OrderTest.java', 'src/test/java/A.java']) assert.ok(isTest(p), p);
+  for (const p of ['a.test.ts', 'x/b.spec.js', '__tests__/a.ts', 'a/b_test.go', 'test_a.py', 'a_test.py', 'OrderTest.java', 'src/test/java/A.java', 'test/res.send.js', 'tests/helpers.py']) assert.ok(isTest(p), p);
   for (const p of ['src/latest.ts', 'contest.py', 'a/testing.go']) assert.ok(!isTest(p), p);
 });
 
