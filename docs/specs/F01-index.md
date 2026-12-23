@@ -1,14 +1,14 @@
 # F01: Index
 
-Status: draft
+Status: done in v0.1.0
 
 ## Behavior
 
 - Runs automatically at the start of `brief`, `find` and `why`. There is no separate build command.
 - In a git repository, covers tracked files plus untracked files that are not ignored. Elsewhere, walks the folder and skips hidden folders, `node_modules`, `vendor`, `dist`, `build` and `target`.
 - Handles `.ts .tsx .mts .cts .js .jsx .mjs .cjs .go .py .java`.
-- Records functions, methods, classes, interfaces, types, enums and exported constants, with line range and signature.
-- Records calls, imports, inheritance and type references.
+- Records functions, methods, classes, interfaces, types, enums and top-level constants, with line range and signature. Code nested inside a function belongs to that function.
+- Records calls, functions passed as values, imports, inheritance and type references.
 - Marks tests by path: `*.test.*`, `*.spec.*`, `__tests__/`, `*_test.go`, `test_*.py`, `*_test.py`, `*Test.java`, `src/test/`.
 
 ## Edge cases

@@ -37,14 +37,14 @@ The code is plain JavaScript modules with JSDoc types, so there is no build step
 ## Index schema
 
 - `meta(key, value)`: schema version and the `HEAD` used for history.
-- `files(id, path, lang, size, mtime_ns, hash, is_test)`
-- `symbols(id, file_id, name, kind, parent, start_line, end_line, signature, exported, hash)`
-- `refs(id, file_id, from_symbol_id, name, kind, line, source)`: `kind` is `call`, `import`, `inherit` or `type`; `source` is the module path for imports.
+- `files(id, path, lang, size, mtime, hash, lines, is_test, status)`
+- `symbols(id, file_id, name, kind, parent, start_line, end_line, signature, exported, is_default, hash)`
+- `refs(id, file_id, from_id, name, qualifier, kind, line, source)`: `kind` is `call`, `use` (a function passed as a value), `type`, `inherit`, `import` or `reexport`. `qualifier` is what came before the dot. `source` is the module a name was imported from.
 - `symbol_search`: full-text index over split symbol names, paths and signatures.
 - `file_commits(path, commits)` and `file_pairs(path_a, path_b, together)`
 - `shown(session, symbol_key, hash, shown_at)`
 
-A schema version mismatch deletes and rebuilds the index. It is only a cache.
+A schema version mismatch or a corrupt file rebuilds the index. It is only a cache.
 
 ## Resolving references
 
