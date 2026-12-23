@@ -1,0 +1,39 @@
+# F04: Brief and token budget
+
+Status: draft
+
+## Behavior
+
+`wakemap brief <target>` accepts a file path, a symbol, or a plain question. It tries them in that order; a question uses the top 3 full-text matches as targets.
+
+The output has the target's source first, then other items by rank, each with location, signature and reason:
+
+    target  src/orders/service.ts:40-72  createOrder(input: OrderInput): Order
+    <source lines>
+
+    read next
+    src/orders/controller.ts:18-31  postOrder(req, res)  calls target
+    src/orders/schema.sql.ts:1-44   file  changed together in 8 of 10 commits
+    tests/orders.test.ts:12-60      file  tests target
+
+    ~640 of 1200 tokens | 4 lower-ranked items left out | history: ok
+
+- `--budget N` sets the limit. The default is 1,200 and the minimum is 200.
+- Tokens are estimated as characters divided by 3.5, and the whole output counts, including the footer. F07 checks this estimate against a real tokenizer.
+- Items are dropped whole, lowest rank first.
+- `--json` prints the same content as data.
+
+## Edge cases
+
+- A target too large for the budget shows its signature, line range and an outline of its members instead of its source. Any members left out are counted.
+- An ambiguous symbol prints the candidates and exits with code 2.
+- No match exits with code 1 and suggests a plain search.
+- Skipped files and ambiguous references are counted in the footer when there are any.
+
+## Acceptance checks
+
+1. Estimated size never exceeds the budget, tested from 200 to 5,000 tokens.
+2. Every item has a reason and a line range that matches the file on disk.
+3. An item with two signals outranks the same item with one.
+4. The same repository state gives identical output each time.
+5. With `--no-history`, no item cites history.

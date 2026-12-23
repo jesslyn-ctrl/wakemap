@@ -1,0 +1,29 @@
+# F07: Benchmark
+
+Status: draft
+
+## Question
+
+Given one file from a real past commit, how many of the other files in that commit does each method find, and at what token cost?
+
+## Method
+
+- Use at least one public repository per language, pinned to a commit. No private repository is used.
+- Sample commits that change 2 to 10 source files, with a fixed random seed. Pick one file as the target.
+- Check out the parent commit, so neither the index nor the history can see the answer.
+- Compare three methods at the same budgets: Wakemap, Wakemap with `--no-history`, and a search baseline. The baseline runs ripgrep for the target's exported names and reads the matching files, most matches first.
+- Report recall, tokens used and sample size per repository, not only an overall average.
+- Tune weights on one set of commits and report results on a separate set.
+
+## Limits to state in the results
+
+- This measures retrieval, not whether an agent finishes tasks better or cheaper.
+- Files in one commit are a stand-in for "relevant files", and this favors history-based methods.
+- The baseline is simpler than a skilled agent's own searching.
+
+## Acceptance checks
+
+1. One command reproduces the published numbers.
+2. A test proves the target commit is not visible during a run.
+3. The token estimate is compared with a real tokenizer and the error is reported.
+4. `docs/BENCHMARK.md` states whether M1 and M2 were met, including if they were not.
