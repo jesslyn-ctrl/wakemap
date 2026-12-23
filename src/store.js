@@ -1,6 +1,6 @@
 // The SQLite cache. The only module that runs SQL that writes the index.
-import { mkdirSync, rmSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { lstatSync, mkdirSync, rmSync } from 'node:fs';
+import { homedir, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { hashText } from './parse.js';
@@ -65,6 +65,7 @@ function open(file) {
     db.exec('PRAGMA busy_timeout = 60000');
     useWal(db);
     db.exec('PRAGMA synchronous = NORMAL');
+    db.exec('BEGIN IMMEDIATE; COMMIT'); // fails now, not later, when the file is read-only
     const version = () => db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'meta'").get()
       && db.prepare("SELECT value FROM meta WHERE key = 'version'").get()?.value;
     if (version() !== VERSION) {
@@ -84,9 +85,27 @@ function open(file) {
   }
 }
 
+/**
+ * Open the index for `root`. Agents often run commands in a sandbox that cannot write to the
+ * home folder, so fall back to the temporary folder, and then to memory.
+ */
 export function openStore(root) {
-  mkdirSync(cacheDir(), { recursive: true });
-  const file = cachePath(root);
+  const temp = join(tmpdir(), `wakemap-${userInfo().uid}`);
+  for (const dir of [cacheDir(), temp]) {
+    try {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      // The temporary folder is shared: never trust one that another user prepared.
+      if (dir === temp && process.getuid && lstatSync(dir).uid !== process.getuid()) continue;
+      return openFile(join(dir, `${hashText(root)}.db`));
+    } catch (error) {
+      const blocked = ['EPERM', 'EACCES', 'EROFS', 'ENOENT', 'ENOTDIR'].includes(error.code) || [8, 14].includes(error.errcode & 0xff);
+      if (!blocked) throw error; // 8 = read-only, 14 = cannot open
+    }
+  }
+  return open(':memory:');
+}
+
+function openFile(file) {
   try {
     return open(file);
   } catch (error) {

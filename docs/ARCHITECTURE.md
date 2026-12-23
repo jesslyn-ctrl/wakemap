@@ -29,7 +29,7 @@ The code is plain JavaScript modules with JSDoc types, so there is no build step
 
 ## Data flow
 
-1. Find the repository root. Open its index in `~/.cache/wakemap/<hash of the root path>.db`. `WAKEMAP_CACHE` overrides the folder.
+1. Find the repository root. Open its index in `~/.cache/wakemap/<hash of the root path>.db`. `WAKEMAP_CACHE` overrides the folder. If a sandbox blocks it, use the temporary folder, or memory as a last resort.
 2. Refresh: compare size and modified time, hash the files that differ, and re-parse only those whose hash changed.
 3. If `HEAD` moved, recompute history.
 4. Answer the command from the index.

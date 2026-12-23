@@ -1,10 +1,10 @@
 import './helpers.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync, writeFileSync, symlinkSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { chmodSync, rmSync, writeFileSync, symlinkSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { repo, tempDir, write, git } from './helpers.js';
+import { repo, tempDir, write, git, CLI } from './helpers.js';
 import { parse } from '../src/parse.js';
 import { openStore, cachePath, words } from '../src/store.js';
 import { refresh } from '../src/refresh.js';
@@ -229,6 +229,20 @@ test('a corrupt or outdated index is rebuilt', async () => {
   db = openStore(root);
   assert.equal((await refresh(db, root)).parsed.length, 1);
   db.close();
+});
+
+test('a cache that cannot be written falls back to the temporary folder, then to memory', { skip: process.getuid?.() === 0 }, async () => {
+  const root = repo({ 'a.ts': 'export const a = 1;' });
+  const locked = tempDir();
+  chmodSync(locked, 0o500);
+  const count = (env) => spawnSync(process.execPath, [CLI, '-C', root, 'find', 'a'], { encoding: 'utf8', env: { ...process.env, ...env } });
+  const temp = tempDir();
+  const first = count({ WAKEMAP_CACHE: join(locked, 'x'), TMPDIR: temp });
+  assert.deepEqual([first.status, first.stderr], [0, '']);
+  assert.equal(readdirSync(temp).length, 1);
+  const second = count({ WAKEMAP_CACHE: join(locked, 'x'), TMPDIR: locked });
+  assert.deepEqual([second.status, second.stdout], [0, first.stdout]);
+  chmodSync(locked, 0o700);
 });
 
 test('processes that start together agree', async () => {

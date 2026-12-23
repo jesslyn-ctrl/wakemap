@@ -1,0 +1,8 @@
+{
+  "name": "wakemap",
+  "owner": { "name": "jesslyn-ctrl" },
+  "description": "Wakemap, a change-first code map for AI agents.",
+  "plugins": [
+    { "name": "wakemap", "source": "./", "description": "What to read, and what else will move, before you edit." }
+  ]
+}

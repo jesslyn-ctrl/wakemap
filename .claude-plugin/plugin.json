@@ -1,0 +1,10 @@
+{
+  "name": "wakemap",
+  "version": "0.1.0",
+  "description": "A change-first code map: what to read, and what else will move, before you edit.",
+  "author": { "name": "jesslyn-ctrl" },
+  "homepage": "https://github.com/jesslyn-ctrl/wakemap",
+  "repository": "https://github.com/jesslyn-ctrl/wakemap",
+  "license": "MIT",
+  "keywords": ["code-map", "code-search", "git-history", "tokens"]
+}
