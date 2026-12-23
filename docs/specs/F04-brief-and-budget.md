@@ -13,7 +13,7 @@ The output has the target's source first, then other items by rank, each with lo
 
     read next
     src/orders/controller.ts:18-31  postOrder(req, res)  calls target
-    src/orders/schema.sql.ts:1-44   file  changed together in 8 of 10 commits
+    migrations/004_orders.sql:1-44  file  changed together in 8 of 10 commits
     tests/orders.test.ts:12-60      file  tests target
 
     ~640 of 1200 tokens | 4 lower-ranked items left out | history: ok

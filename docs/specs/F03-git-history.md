@@ -5,7 +5,8 @@ Status: draft
 ## Behavior
 
 - Reads the latest 1,500 non-merge commits on the current branch.
-- Uses commits that touch 2 to 20 indexed files. Larger ones are usually reformatting or bulk moves.
+- Counts every tracked file, including ones Wakemap does not parse, such as SQL, GraphQL and YAML. Lockfiles, images, fonts and other binary files are left out.
+- Uses commits that touch 2 to 20 counted files. Larger ones are usually reformatting or bulk moves.
 - For files A and B, confidence is `commits with both / usable commits with A`.
 - Keeps a pair when they appear together at least 3 times with confidence of at least 0.5.
 - Recomputes only when `HEAD` changes.
@@ -23,4 +24,5 @@ Status: draft
 1. A generated repository yields the expected pairs and confidence in both directions.
 2. A 21-file commit has no effect.
 3. A new commit triggers one recompute; a repeated query triggers none.
-4. Every edge case above has a test.
+4. A `.sql` file that changes with a `.go` file is paired with it; a lockfile is not.
+5. Every edge case above has a test.
