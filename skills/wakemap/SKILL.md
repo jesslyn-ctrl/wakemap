@@ -1,21 +1,21 @@
 ---
 name: wakemap
-description: Get a short, ranked reading list before changing code - the target's source, its callers, its tests, and files that usually change with it. Use before editing code you have not read yet, when asked what a change would affect, where something lives, or how two parts of a codebase connect. Works on TypeScript, JavaScript, Go, Python and Java.
+description: Run this first, before grep or opening files, when you plan to change code you have not read, or are asked what a change would affect, which tests cover something, where something lives, or how two parts of a codebase connect. One command returns the source, callers, tests and files that usually change with it, with line ranges. Works on TypeScript, JavaScript, Go, Python and Java.
 ---
 
 # Wakemap
 
-`wakemap` answers "I am about to change X: what must I read, and what else will move?" in about 1,200 tokens. It runs locally and keeps its own index up to date, so there is nothing to build first.
+**Your next command should be a `brief`, not a search:**
+
+    wakemap brief <file | symbol | question> --session <id>
+
+It answers "I am about to change X: what must I read, and what else will move?" in about 1,200 tokens, and replaces the usual round of searching and opening files. It runs locally and keeps its own index up to date, so there is nothing to build first.
 
 ## Commands
 
-    wakemap brief <file | symbol | question> --session <id>
-    wakemap find <text>
-    wakemap why <A> <B>
-
-- **brief**: run this before editing code you have not read, instead of opening files one by one.
-- **find**: locate a symbol when you only know part of its name.
-- **why**: see the chain that connects two symbols or files.
+- `wakemap brief <target>`: read this before anything else.
+- `wakemap find <text>`: locate a symbol when you only know part of its name.
+- `wakemap why <A> <B>`: see the chain that connects two symbols or files.
 
 Name one symbol among several with `Parent.name` or `path:name`. Add `--budget 2500` when a brief leaves out items you need.
 

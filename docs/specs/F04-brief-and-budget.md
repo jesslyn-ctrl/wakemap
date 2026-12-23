@@ -16,13 +16,17 @@ The output has the target's source first, then other items by rank, each with lo
     migrations/004_orders.sql:1-44  file  changed together in 8 of 10 commits
     tests/orders.test.ts:1-60       file  tests target in line 12
 
-    ~640 of 1200 tokens | 4 lower-ranked items left out | history: ok
+    also related: src/orders/export.ts, src/reports/daily.ts
+    also mentioned in: docs/orders.md
 
+    ~640 of 1200 tokens | 4 lower-ranked items without detail | history: ok
+
+- **also related** lists the paths of items that did not fit in detail. **also mentioned in** lists files that contain the target's name as text, such as docs. Together they use at most 20% of the budget. For a method, its type's name must appear in the file too.
 - `--budget N` sets the limit. The default is 1,200 and the minimum is 200.
 - Tokens are estimated as characters divided by 3.5, and the whole output counts, including the footer. F07 checks this estimate against a real tokenizer.
 - Target source may use up to 60% of the budget, so there is always room for what to read next.
 - A test file names up to 4 of the tests that touch the target, with their lines.
-- Items are dropped whole, lowest rank first.
+- Items lose their detail whole, lowest rank first.
 - `--json` prints the same content as data.
 
 ## Edge cases

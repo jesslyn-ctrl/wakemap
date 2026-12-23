@@ -1,6 +1,6 @@
 # Architecture
 
-Status: draft for review, 2026-12-23
+Status: matches v0.1.0
 
 ## Overview
 
@@ -15,13 +15,16 @@ Each command is a short-lived process. There is no daemon.
 Each component is one module with one job.
 
 - `cli`: parses arguments, prints output, sets exit codes.
-- `scan`: lists source files and detects which changed.
+- `scan`: lists source files.
+- `refresh`: detects which files changed and re-indexes those.
 - `parse`: turns one file into symbols and references using tree-sitter.
 - `store`: owns the SQLite schema and is the only module that runs SQL.
 - `resolve`: links a reference to the symbol it most likely means.
 - `history`: reads `git log` and computes files that change together.
+- `query`: finds what the user named, and explains connections.
+- `mentions`: finds files that mention a name as plain text, using `git grep`.
 - `rank`: combines signals into one ordered list with reasons.
-- `render`: fits the list into the token budget and formats it.
+- `brief`: fits the list into the token budget and formats it.
 - `session`: tracks what a conversation has already been shown.
 - `install`: adds and removes the skill.
 
@@ -40,7 +43,7 @@ The code is plain JavaScript modules with JSDoc types, so there is no build step
 - `files(id, path, lang, size, mtime, hash, lines, is_test, status)`
 - `symbols(id, file_id, name, kind, parent, start_line, end_line, signature, exported, is_default, hash)`
 - `refs(id, file_id, from_id, name, qualifier, kind, line, source)`: `kind` is `call`, `use` (a function passed as a value), `type`, `inherit`, `import` or `reexport`. `qualifier` is what came before the dot. `source` is the module a name was imported from.
-- `symbol_search`: full-text index over split symbol names, paths and signatures.
+- `symbol_words(word, symbol_id)`: the separate words in each symbol's name, path and signature.
 - `file_commits(path, commits)` and `file_pairs(path_a, path_b, together)`
 - `shown(session, symbol_key, hash, shown_at)`
 

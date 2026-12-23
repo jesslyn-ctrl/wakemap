@@ -184,7 +184,7 @@ test('only changed files are parsed again; deleted and renamed files leave', asy
   const last = await refresh(db, root);
   assert.deepEqual([last.parsed, last.removed.sort()], [['d.ts'], ['b.ts', 'c.ts']]);
   assert.deepEqual(db.prepare('SELECT name FROM symbols ORDER BY name').all().map((s) => s.name), ['c', 'renamed']);
-  assert.equal(db.prepare('SELECT count(*) n FROM symbol_search').get().n, 2);
+  assert.equal(db.prepare('SELECT count(DISTINCT symbol_id) n FROM symbol_words').get().n, 2);
   db.close();
 });
 
@@ -254,7 +254,7 @@ test('processes that start together agree', async () => {
     const db = openStore(process.argv[1]); await refresh(db, process.argv[1]);
     console.log(db.prepare('SELECT count(*) n FROM symbols').get().n);`;
   const run = () => new Promise((done) => {
-    const p = spawn(process.execPath, ['--input-type=module', '-e', code, root]);
+    const p = spawn(process.execPath, ['--no-warnings', '--input-type=module', '-e', code, root]);
     let out = '';
     p.stdout.on('data', (d) => { out += d; });
     p.stderr.on('data', (d) => { out += d; });

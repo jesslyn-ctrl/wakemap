@@ -12,37 +12,44 @@ export function find(graph, text, limit = 10) {
   const add = (rows) => rows.forEach((s) => { if (!found.has(s.id)) found.set(s.id, s); });
   const [, parent, name] = /^(?:(\w+)(?:\.|#|::))?(\S+)$/.exec(text.trim()) ?? [];
   if (name) {
-    const order = 'ORDER BY s.name != ?2, f.is_test, s.exported DESC, length(s.name), f.path, s.start_line LIMIT ?3';
+    const order = 'ORDER BY s.name != ?, f.is_test, s.exported DESC, length(s.name), f.path, s.start_line LIMIT ?';
     const from = 'SELECT s.* FROM symbols s JOIN files f ON f.id = s.file_id WHERE';
     const mine = (rows) => rows.filter((s) => !parent || s.parent === parent);
-    add(mine(db.prepare(`${from} s.name = ?1 COLLATE NOCASE ${order}`).all(name, name, 500)));
+    add(mine(db.prepare(`${from} s.name = ? COLLATE NOCASE ${order}`).all(name, name, 500)));
     if (found.size < limit && !parent) {
       const like = `${name.replace(/[\\%_]/g, '\\$&')}%`;
-      add(db.prepare(`${from} s.name LIKE ?1 ESCAPE '\\' ${order}`).all(like, name, limit));
+      add(db.prepare(`${from} s.name LIKE ? ESCAPE '\\' ${order}`).all(like, name, limit));
     }
   }
   if (found.size < limit) add(search(graph, text, limit));
   return [...found.values()].slice(0, limit);
 }
 
-/** Full-text search, ranked by how many of the words appear in the name itself. */
+/** Word search, ranked by how many of the words appear in the name itself. */
 export function search(graph, text, limit, minShare = 0) {
   const all = [...new Set(words(text))];
   const useful = all.filter((w) => !STOP.has(w) && w.length > 1);
   const terms = useful.length ? useful : all;
   if (!terms.length) return [];
   const stem = (w) => (w.length > 4 ? w.replace(/(ying|ied|ies|ing|ed|es|s|y)$/, '') : w);
-  const query = terms.map((w) => `"${stem(w)}"*`).join(' OR ');
-  const rows = graph.db.prepare(`SELECT s.* FROM symbol_search JOIN symbols s ON s.id = symbol_search.rowid
-    WHERE symbol_search MATCH ? ORDER BY bm25(symbol_search), s.id LIMIT 200`).all(query);
+  // Rare words say more than common ones, so shortlist by how unusual the matching words are.
+  const total = graph.db.prepare('SELECT count(*) n FROM symbols').get().n;
+  const starts = graph.db.prepare('SELECT DISTINCT symbol_id id FROM symbol_words WHERE word >= ? AND word < ?');
+  const weight = new Map();
+  for (const term of terms) {
+    const hits = starts.all(stem(term), `${stem(term)}\u{10ffff}`);
+    for (const { id } of hits) weight.set(id, (weight.get(id) ?? 0) + Math.log(1 + total / hits.length));
+  }
   const count = (t) => { const have = words(t ?? ''); return terms.filter((w) => have.some((h) => h.startsWith(stem(w)))).length; };
-  const scored = rows.map((s, i) => {
+  const shortlist = [...weight].sort((a, b) => b[1] - a[1]).filter(([, w], i, all) => i < 200 || w === all[199][1]).slice(0, 2000);
+  const scored = shortlist.map(([id, rarity]) => {
+    const s = graph.symbol(id);
     const file = graph.files.get(s.file_id);
     const inName = count(s.name);
     const score = 3 * inName + 2 * inName / words(s.name).length + 1.5 * count(s.parent) + count(file.path) + 0.5 * count(s.signature);
-    return { s, i, score: score * (file.is_test ? 0.5 : 1) };
+    return { s, rarity, path: file.path, score: score * (file.is_test ? 0.5 : 1) };
   });
-  scored.sort((a, b) => b.score - a.score || a.i - b.i);
+  scored.sort((a, b) => b.score - a.score || b.rarity - a.rarity || (a.path < b.path ? -1 : a.path > b.path ? 1 : a.s.start_line - b.s.start_line));
   return scored.filter((x) => x.score >= scored[0].score * minShare).slice(0, limit).map((x) => x.s);
 }
 
@@ -64,7 +71,7 @@ export function similar(graph, text) {
   const wanted = text.toLowerCase().replace(/^.*[.:#]/, '');
   const limit = wanted.length < 5 ? 1 : 2;
   const close = [];
-  for (const { name } of graph.db.prepare('SELECT DISTINCT name FROM symbols').all()) {
+  for (const { name } of graph.db.prepare('SELECT DISTINCT name FROM symbols ORDER BY name').all()) {
     if (Math.abs(name.length - wanted.length) > limit) continue;
     const typos = distance(name.toLowerCase(), wanted);
     if (typos <= limit) close.push([typos, name]);

@@ -96,6 +96,6 @@ export function rank(graph, targets, { history = true } = {}) {
     reasons: [...item.signals].sort(([, a], [, b]) => b.weight - a.weight).map(([type, s]) => (type === 'test' ? s.reason + at(item.path) : s.reason)),
   }));
   list.sort((a, b) => b.score - a.score || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
-    || (a.symbol?.start_line ?? 0) - (b.symbol?.start_line ?? 0) || (a.symbol?.id ?? 0) - (b.symbol?.id ?? 0));
+    || (a.symbol?.start_line ?? 0) - (b.symbol?.start_line ?? 0) || (label(a.symbol ?? { name: '' }) < label(b.symbol ?? { name: '' }) ? -1 : 1));
   return { items: list, ambiguous };
 }

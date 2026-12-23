@@ -80,6 +80,9 @@ export async function install(options, io) {
     }
     print('Done. Start a new session in each tool to pick up the skill.');
   }
+  if (found.some((p) => p.tools.includes('Codex'))) {
+    print('Codex tip: it often prefers its own searches. Start a request with $wakemap, or add the output of "wakemap install --agents-md" to your AGENTS.md.');
+  }
   if (!onPath()) warn('Note: the wakemap command is not on your PATH, and the skill needs it. Run: npm install -g github:jesslyn-ctrl/wakemap');
   return 0;
 }

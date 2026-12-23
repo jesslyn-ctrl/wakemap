@@ -1,6 +1,6 @@
 # F07: Benchmark
 
-Status: draft
+Status: done in v0.1.0
 
 ## Question
 

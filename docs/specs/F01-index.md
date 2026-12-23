@@ -9,7 +9,7 @@ Status: done in v0.1.0
 - Handles `.ts .tsx .mts .cts .js .jsx .mjs .cjs .go .py .java`.
 - Records functions, methods, classes, interfaces, types, enums and top-level constants, with line range and signature. Code nested inside a function belongs to that function.
 - Records calls, functions passed as values, imports, inheritance and type references.
-- Marks tests by path: `*.test.*`, `*.spec.*`, `__tests__/`, `*_test.go`, `test_*.py`, `*_test.py`, `*Test.java`, `src/test/`.
+- Marks tests by path: `*.test.*`, `*.spec.*`, `__tests__/`, `test/`, `tests/`, `*_test.go`, `test_*.py`, `*_test.py`, `*Test.java`.
 
 ## Edge cases
 

@@ -4,7 +4,7 @@ Status: done in v0.1.0
 
 ## Behavior
 
-**`wakemap find <text>`** lists matching symbols as `path:start-end kind signature`. Exact names come first, then prefixes, then full-text matches. It shows 10 by default; `--limit N` changes that.
+**`wakemap find <text>`** lists matching symbols as `path:start-end kind signature`. Exact names come first, then prefixes, then word matches. It shows 10 by default; `--limit N` changes that.
 
 **`wakemap why <A> <B>`** explains how two symbols or files connect. It prints the shortest chain of up to 5 links that all point the same way, one per line with its kind and location. If there is none, it looks for something both touch within 2 links; a shared type comes last. Tests are skipped unless A or B is one. Longer mixed chains are left out on purpose: in a large repository everything shares something, so they explain nothing. If the two files also change together, it says so on a separate line.
 
@@ -19,7 +19,7 @@ Both accept `Parent.name` and `path:name` to pick one symbol among several.
 
 ## Acceptance checks
 
-1. An exact match ranks above prefix and full-text matches.
+1. An exact match ranks above prefix and word matches.
 2. `userService` is found by searching `user service`.
 3. `why` returns the shortest chain in a fixture that has two routes.
 4. Each exit code above is covered by a test.

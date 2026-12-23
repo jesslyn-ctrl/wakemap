@@ -26,7 +26,7 @@ export class Graph {
     this.files = new Map();
     this.paths = new Map();
     this.dirs = new Map();
-    for (const f of db.prepare('SELECT id, path, lang, lines, is_test, hash FROM files').all()) {
+    for (const f of db.prepare('SELECT id, path, lang, lines, is_test, hash FROM files ORDER BY path').all()) {
       f.dir = dirOf(f.path);
       f.family = FAMILY[f.lang];
       // Java tests and sources share a package but not a directory.
@@ -40,16 +40,17 @@ export class Graph {
     this.modules = new Map();
     this.symbols = new Map();
     this.names = new Map();
+    // Always read in path and line order: row ids depend on what was indexed first.
     this.sql = {
       symbol: db.prepare('SELECT * FROM symbols WHERE id = ?'),
-      named: db.prepare('SELECT * FROM symbols WHERE name = ? COLLATE NOCASE ORDER BY id'),
+      named: db.prepare('SELECT s.* FROM symbols s JOIN files f ON f.id = s.file_id WHERE s.name = ? COLLATE NOCASE ORDER BY f.path, s.id'),
       inFile: db.prepare('SELECT * FROM symbols WHERE file_id = ? ORDER BY start_line, id'),
-      refsNamed: db.prepare("SELECT * FROM refs WHERE name = ? AND kind NOT IN ('import', 'reexport')"),
-      refsFrom: db.prepare("SELECT * FROM refs WHERE from_id = ? AND kind NOT IN ('import', 'reexport')"),
-      refsTop: db.prepare("SELECT * FROM refs WHERE file_id = ? AND from_id IS NULL AND kind NOT IN ('import', 'reexport')"),
-      imports: db.prepare("SELECT * FROM refs WHERE file_id = ? AND kind IN ('import', 'reexport')"),
-      aliases: db.prepare("SELECT DISTINCT qualifier FROM refs WHERE name = ? AND kind = 'reexport' AND qualifier IS NOT NULL"),
-      bases: db.prepare("SELECT * FROM refs WHERE from_id = ? AND kind = 'inherit'"),
+      refsNamed: db.prepare("SELECT r.* FROM refs r JOIN files f ON f.id = r.file_id WHERE r.name = ? AND r.kind NOT IN ('import', 'reexport') ORDER BY f.path, r.id"),
+      refsFrom: db.prepare("SELECT * FROM refs WHERE from_id = ? AND kind NOT IN ('import', 'reexport') ORDER BY id"),
+      refsTop: db.prepare("SELECT * FROM refs WHERE file_id = ? AND from_id IS NULL AND kind NOT IN ('import', 'reexport') ORDER BY id"),
+      imports: db.prepare("SELECT * FROM refs WHERE file_id = ? AND kind IN ('import', 'reexport') ORDER BY id"),
+      aliases: db.prepare("SELECT DISTINCT qualifier FROM refs WHERE name = ? AND kind = 'reexport' AND qualifier IS NOT NULL ORDER BY qualifier"),
+      bases: db.prepare("SELECT * FROM refs WHERE from_id = ? AND kind = 'inherit' ORDER BY id"),
     };
   }
 
@@ -301,7 +302,7 @@ export class Graph {
 
   /** Files that import this one, or only those that import one of `names` from it: `{file, line}`. */
   importers(fileId, names = null) {
-    this.importRefs ??= this.db.prepare("SELECT file_id, source, name, min(line) line FROM refs WHERE kind IN ('import', 'reexport') GROUP BY file_id, source, name").all();
+    this.importRefs ??= this.db.prepare("SELECT r.file_id, r.source, r.name, min(r.line) line FROM refs r JOIN files f ON f.id = r.file_id WHERE r.kind IN ('import', 'reexport') GROUP BY f.path, r.source, r.name ORDER BY f.path, line, r.source, r.name").all();
     const found = new Map();
     for (const r of this.importRefs) {
       if (r.file_id === fileId || found.has(r.file_id) || !this.importTargets(r).includes(fileId)) continue;

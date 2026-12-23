@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { hashText } from './parse.js';
 
-const VERSION = '2';
+const VERSION = '3';
 const SCHEMA = `
   CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
   CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT UNIQUE, lang TEXT, size INTEGER, mtime TEXT,
@@ -19,7 +19,8 @@ const SCHEMA = `
   CREATE INDEX refs_file ON refs(file_id);
   CREATE INDEX refs_name ON refs(name);
   CREATE INDEX refs_from ON refs(from_id);
-  CREATE VIRTUAL TABLE symbol_search USING fts5(words);
+  CREATE TABLE symbol_words(word TEXT, symbol_id INTEGER, PRIMARY KEY(word, symbol_id)) WITHOUT ROWID;
+  CREATE INDEX symbol_words_symbol ON symbol_words(symbol_id);
   CREATE TABLE file_commits(path TEXT PRIMARY KEY, commits INTEGER) WITHOUT ROWID;
   CREATE TABLE file_pairs(path_a TEXT, path_b TEXT, together INTEGER, PRIMARY KEY(path_a, path_b)) WITHOUT ROWID;
   CREATE INDEX file_pairs_b ON file_pairs(path_b);
@@ -43,7 +44,7 @@ export async function transaction(db, fn) {
     db.exec('COMMIT');
     return result;
   } catch (error) {
-    if (db.isTransaction) db.exec('ROLLBACK');
+    try { db.exec('ROLLBACK'); } catch { /* SQLite already rolled back */ }
     throw error;
   }
 }
@@ -71,7 +72,7 @@ function open(file) {
     if (version() !== VERSION) {
       db.exec('BEGIN IMMEDIATE');
       if (version() !== VERSION) { // another process may have just created it
-        const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'symbol_search_%' AND name NOT LIKE 'sqlite_%'").all();
+        const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all();
         for (const { name } of tables) db.exec(`DROP TABLE "${name}"`);
         db.exec(SCHEMA);
         db.prepare("INSERT INTO meta VALUES('version', ?)").run(VERSION);
@@ -120,7 +121,7 @@ export const getMeta = (db, key) => db.prepare('SELECT value FROM meta WHERE key
 export const setMeta = (db, key, value) => db.prepare('INSERT OR REPLACE INTO meta VALUES(?, ?)').run(key, value);
 
 export function removeFile(db, id) {
-  db.prepare('DELETE FROM symbol_search WHERE rowid IN (SELECT id FROM symbols WHERE file_id = ?)').run(id);
+  db.prepare('DELETE FROM symbol_words WHERE symbol_id IN (SELECT id FROM symbols WHERE file_id = ?)').run(id);
   db.prepare('DELETE FROM symbols WHERE file_id = ?').run(id);
   db.prepare('DELETE FROM refs WHERE file_id = ?').run(id);
   db.prepare('DELETE FROM files WHERE id = ?').run(id);
@@ -129,13 +130,13 @@ export function removeFile(db, id) {
 export function writer(db) {
   const file = db.prepare('INSERT INTO files(path, lang, size, mtime, hash, lines, is_test, status) VALUES(?,?,?,?,?,?,?,?)');
   const symbol = db.prepare('INSERT INTO symbols(file_id, name, kind, parent, start_line, end_line, signature, exported, is_default, hash) VALUES(?,?,?,?,?,?,?,?,?,?)');
-  const search = db.prepare('INSERT INTO symbol_search(rowid, words) VALUES(?, ?)');
+  const word = db.prepare('INSERT INTO symbol_words VALUES(?, ?)');
   const ref = db.prepare('INSERT INTO refs(file_id, from_id, name, qualifier, kind, line, source) VALUES(?,?,?,?,?,?,?)');
   return (f, parsed) => {
     const fileId = file.run(f.path, f.lang, f.size, f.mtime, f.hash, f.lines, f.isTest ? 1 : 0, f.status).lastInsertRowid;
     const ids = parsed.symbols.map((s) => {
       const id = symbol.run(fileId, s.name, s.kind, s.parent, s.start, s.end, s.signature, s.exported ? 1 : 0, s.isDefault ? 1 : 0, s.hash).lastInsertRowid;
-      search.run(id, [...new Set(words(`${s.name} ${s.parent ?? ''} ${f.path} ${s.signature}`))].join(' '));
+      for (const w of new Set(words(`${s.name} ${s.parent ?? ''} ${f.path} ${s.signature}`))) word.run(w, id);
       return id;
     });
     for (const r of parsed.refs) {

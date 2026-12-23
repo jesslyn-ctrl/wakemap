@@ -31,9 +31,10 @@ export function pickCases(dir, head, { seed, split, count }) {
     for (let i = 0; i + 1 < rest.length; i += 2) if (rest[i].trim() === 'M' && isCounted(rest[i + 1])) files.push(rest[i + 1]);
     if (files.length < 2 || files.length > 10) continue;
     const sources = files.filter((f) => langOf(f) && !isTest(f)).sort((a, b) => (order(seed + commit, a) < order(seed + commit, b) ? -1 : 1));
-    if (sources.length) cases.push({ commit, parent, target: sources[0], answers: files.filter((f) => f !== sources[0]) });
+    if (sources.length) cases.push({ age: cases.length, commit, parent, target: sources[0], answers: files.filter((f) => f !== sources[0]) });
   }
-  return cases.sort((a, b) => (order(seed, a.commit) < order(seed, b.commit) ? -1 : 1)).slice(0, count);
+  return cases.sort((a, b) => (order(seed, a.commit) < order(seed, b.commit) ? -1 : 1)).slice(0, count)
+    .sort((a, b) => a.age - b.age); // neighbours share most files, so less is indexed again
 }
 
 /** Put the working copy at the parent commit, so the answer lies in the future. */

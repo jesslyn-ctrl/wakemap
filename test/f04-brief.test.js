@@ -1,8 +1,9 @@
-import { repo, commit, CLI } from './helpers.js';
+import { repo, commit, write, CLI } from './helpers.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
+import { cachePath } from '../src/store.js';
 import { join } from 'node:path';
 
 const run = (root, ...args) => {
@@ -121,8 +122,19 @@ test('every line range matches the file on disk', () => {
   }
 });
 
-test('the same state gives the same output', () => {
-  assert.equal(run(root, 'createOrder').out, run(root, 'createOrder').out);
+test('the same state gives the same output, whatever order it was indexed in', () => {
+  const file = (i, v) => `import { hub } from './hub';\nexport function f${i}() { return hub(${v}); }\nexport function g${i}() { return f${i}(); }\n`;
+  const names = [...'abcdefghijklmnop'];
+  const live = repo({ 'hub.ts': 'export function hub(n: number) {}\n', ...Object.fromEntries(names.map((n) => [`${n}.ts`, file(n, 0)])) });
+  run(live, 'hub');
+  for (const n of ['m', 'c', 'a']) { // each edit moves that file to the end of the index
+    write(live, { [`${n}.ts`]: file(n, 1) });
+    run(live, 'hub');
+  }
+  const asked = [['hub'], ['hub.ts'], ['hub', '--budget', '300'], ['function hub return']];
+  const incremental = asked.map((a) => run(live, ...a).out);
+  rmSync(cachePath(live));
+  assert.deepEqual(asked.map((a) => run(live, ...a).out), incremental);
 });
 
 test('an edit shows up in the very next brief', () => {

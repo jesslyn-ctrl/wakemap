@@ -1,6 +1,6 @@
 # PRD: Wakemap
 
-Status: draft for review, 2026-12-23
+Status: v0.1.0, 2026-12-23
 
 ## Problem
 
@@ -24,7 +24,7 @@ Wakemap is a local command-line tool plus an agent skill. Before an edit, the ag
 
 ## Success measures for v0.1.0
 
-These are targets, not results. F07 measures M1 and M2, and we publish the outcome either way.
+These were set before any measuring. See [BENCHMARK.md](BENCHMARK.md) for the outcome of M1 and M2.
 
 - **M1:** recall at least equal to the search baseline, using at most half its tokens.
 - **M2:** with history on, recall is higher than with history off on repositories with 200 or more usable commits.

@@ -63,8 +63,8 @@ export async function loadHistory(db, root) {
 export function changesWith(db, path) {
   const total = db.prepare('SELECT commits FROM file_commits WHERE path = ?').get(path)?.commits;
   if (!total) return [];
-  return db.prepare(`SELECT CASE WHEN path_a = ?1 THEN path_b ELSE path_a END AS path, together FROM file_pairs
-      WHERE path_a = ?1 OR path_b = ?1`).all(path)
+  return db.prepare(`SELECT CASE WHEN path_a = ? THEN path_b ELSE path_a END AS path, together FROM file_pairs
+      WHERE path_a = ? OR path_b = ?`).all(path, path, path)
     .map((r) => ({ ...r, total, confidence: r.together / total }))
     .filter((r) => r.confidence >= MIN_CONFIDENCE)
     .sort((a, b) => b.confidence - a.confidence || b.together - a.together || (a.path < b.path ? -1 : 1));
