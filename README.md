@@ -2,119 +2,80 @@
 
 [![CI](https://github.com/jesslyn-ctrl/wakemap/actions/workflows/ci.yml/badge.svg)](https://github.com/jesslyn-ctrl/wakemap/actions/workflows/ci.yml)
 
-Wakemap tells an AI coding agent what to read before it changes something. Give it a file, a function or a question, and it prints the source, the callers, the tests, and the files that usually change along with it.
+An agent skill that shows your AI what to read before it changes code.
 
-It is a command-line tool with a skill for Claude Code, Codex and Gemini CLI. Any other agent that can run shell commands can use it too.
+Coding agents usually start by searching and opening file after file. With Wakemap, the agent runs one command and gets a short list of what matters for the change: the code itself, what calls it, its tests, and the files that usually change with it.
 
-## Example
+It works with Claude Code, Codex, and other agents that can run shell commands.
 
-Say you want to change `Context.JSON` in [gin](https://github.com/gin-gonic/gin):
+## What it looks like
+
+You ask your agent:
+
+> Allow partial refunds in `refundOrder`.
+
+The skill has it run `wakemap brief refundOrder` first, which returns:
 
 ```
-$ wakemap brief Context.JSON
-
-target  context.go:1272-1274  func (c *Context) JSON(code int, obj any)
-func (c *Context) JSON(code int, obj any) {
-	c.Render(code, render.JSON{Data: obj})
+target  src/orders.ts:3-6  async function refundOrder(id: string, amount: number)
+export async function refundOrder(id: string, amount: number) {
+  if (amount <= 0) throw new Error('Refund must be positive');
+  return sendRefund(id, amount);
 }
 
 read next
-context.go:239-242  func (c *Context) AbortWithStatusJSON(code int, jsonObj any)  calls Context.JSON
-logger.go:212-220  func ErrorLoggerT(typ ErrorType) HandlerFunc  calls Context.JSON
-middleware_test.go:1-261  file  tests Context.JSON in TestMiddlewareWrite:229
-context_test.go:1-4177  file  changed together in 115 of 166 commits
+src/api.ts:3-6  async function postRefund(req: Request)  calls refundOrder
+src/support.ts:3-5  function refundInFull(order: { id: string; total: number })  calls refundOrder
+db/orders.sql:1-2  file  changed together in 4 of 4 commits
+tests/orders.test.ts:1-5  file  tests refundOrder in line 4
+src/payments.ts:1-3  async function sendRefund(orderId: string, amount: number)  called by refundOrder
 
-also mentioned in: docs/doc.md, CHANGELOG.md, errors.go, README.md, doc.go
+also mentioned in: docs/refunds.md
+
+~207 of 1200 tokens | history: ok
 ```
 
-The output is shortened here. Each line under `read next` has a location, a signature and the reason it was picked.
+Nothing in the code links `refundOrder` to `db/orders.sql`. Wakemap lists it because git history shows the two files change together.
 
 ## Install
 
-Requires git and [Node.js](https://nodejs.org) 22.13 or later. Works on macOS and Linux. I haven't tried it on Windows.
+You need git and [Node.js](https://nodejs.org) 22.13 or later, on macOS or Linux.
 
 ```sh
 npm install -g github:jesslyn-ctrl/wakemap
 wakemap install
 ```
 
-The second command adds the skill to the AI tools it finds. It shows you the files first and asks before writing them. Restart your AI tool afterwards.
+`wakemap install` adds the skill to the AI tools it finds, and asks before writing anything. Start a new session afterwards.
 
-| Tool | Status |
+| Agent | How to use it |
 |---|---|
-| Claude Code | Works. Picks up the skill by itself. |
-| Codex | Works, but tends to ignore the skill. Start your request with `$wakemap`, or see below. |
-| Gemini CLI | Should work, not tested yet. |
-| Other agents | Add the snippet below to `AGENTS.md`. |
+| Claude Code | Just ask. It picks up the skill by itself. |
+| Codex | Start your request with `$wakemap`. |
+| Gemini CLI | The skill is installed, but I haven't tested it there yet. |
+| Others | Run `wakemap install --agents-md` and paste the output into your `AGENTS.md`. |
 
-To print a snippet for your project's `AGENTS.md`:
+The `AGENTS.md` snippet also gets Codex to use Wakemap without being told.
 
-```sh
-wakemap install --agents-md
-```
+## What the skill can do
 
-<details>
-<summary>Install as a Claude Code plugin instead</summary>
-
-```
-/plugin marketplace add jesslyn-ctrl/wakemap
-/plugin install wakemap@wakemap
-```
-
-</details>
-
-## Usage
-
-Your agent runs these for you, but you can use them yourself.
-
-| Command | What it does |
+| The agent wants to | It runs |
 |---|---|
-| `wakemap brief src/orders/service.ts` | Reading list for a file |
-| `wakemap brief OrderService.create` | Reading list for a function, method or class |
-| `wakemap brief "where are refunds handled"` | Reading list for a question |
-| `wakemap find refund` | Search for a symbol by name |
-| `wakemap why postOrder OrderStore` | Show how two things are connected |
+| Prepare a change to a file or function | `wakemap brief refundOrder` |
+| Find where something is handled | `wakemap brief "where are refunds handled"` |
+| Look up a name | `wakemap find refund` |
+| See how two things connect | `wakemap why postRefund sendRefund` |
 
-Options for `brief`:
+Answers stay within about 1,200 tokens by default. Within a conversation, code the agent has already seen is not sent again unless it changed.
 
-| Option | What it does |
-|---|---|
-| `--budget 2500` | Allow a longer answer. The default is about 1,200 tokens. |
-| `--session abc1` | Skip code already shown under this id, unless it changed |
-| `--fresh` | Show that code again |
-| `--no-history` | Ignore git history |
-| `--json` | Print JSON |
+You can run the same commands yourself. `wakemap --help` lists the options.
 
-## How it works
+## Good to know
 
-1. Wakemap parses your code with [tree-sitter](https://tree-sitter.github.io) and stores functions, classes, calls and imports in a small SQLite file under `~/.cache/wakemap`.
-2. It reads the last 1,500 commits to see which files tend to change together. This is how it can connect a model to its SQL migration, even though neither imports the other.
-3. When you ask for a brief, it ranks everything related to your target and prints as much as fits in the token budget. Whatever doesn't fit is listed by path.
-
-The index updates itself on every run, and only changed files are parsed again. Everything happens on your machine. There are no API keys, and nothing is written to your repository.
-
-Supported languages: TypeScript, JavaScript, Go, Python and Java.
-
-## Benchmark
-
-I took 320 past commits from eight open-source projects, gave each method one of the changed files, and checked how many of the others it found.
-
-| Method | Files found | Tokens |
-|---|---:|---:|
-| `wakemap brief` | 66.3% | 821 |
-| `wakemap brief --no-history` | 59.2% | 815 |
-| grep, list the matching files | 64.3% | 300 |
-| grep, read the matching files | 64.3% | 93,495 |
-
-Listing grep matches is cheaper and finds almost as many files, but gives you only file names. It also did better than Wakemap on two of the projects, express and gson.
-
-The test only covers finding files. I haven't measured whether agents write better code with it. Details are in [docs/BENCHMARK.md](docs/BENCHMARK.md).
-
-## Limitations
-
-- There is no type checker, so some links are guesses. Those are marked `likely`.
-- It can't see calls made through reflection, string-based dependency injection or generated code. Do a normal text search before you rename or delete something.
-- New repositories don't have enough history for the "changed together" part. The rest still works.
+- It reads TypeScript, JavaScript, Go, Python and Java.
+- It runs on your machine, needs no API key, and adds no files to your project. The index updates itself.
+- Links it is unsure about are marked `likely`. It can miss calls made through reflection or generated code, so do a text search before renaming or deleting something.
+- In a test on 320 past commits, it found 66% of the related files using about 820 tokens. Opening every grep match found 64% and took about 93,000. Listing only the names of grep matches also found 64%, for about 300. [Full results](docs/BENCHMARK.md)
 
 ## Uninstall
 
@@ -123,20 +84,10 @@ wakemap uninstall --cache
 npm uninstall -g wakemap
 ```
 
-## Development
+## More
 
-```sh
-git clone https://github.com/jesslyn-ctrl/wakemap
-cd wakemap
-npm test
-```
+[Architecture](docs/ARCHITECTURE.md) · [Feature specs](docs/specs) · [Decisions](docs/adr) · [Changelog](CHANGELOG.md)
 
-There are no dependencies to install. The design docs are in [docs](docs): start with the [PRD](docs/PRD.md) and the [architecture](docs/ARCHITECTURE.md). Every feature has a [spec](docs/specs), and bigger decisions are written up as [ADRs](docs/adr). Releases are listed in the [changelog](CHANGELOG.md).
+To work on Wakemap, clone the repo and run `npm test`. There is nothing else to install.
 
-## Credits
-
-Inspired by [graphify](https://github.com/Graphify-Labs/graphify), which maps whole codebases, documents and media into a graph. Wakemap is a separate project with its own code and a much smaller scope.
-
-## License
-
-[MIT](LICENSE)
+Inspired by [graphify](https://github.com/Graphify-Labs/graphify), but a separate project with its own code. [MIT licensed](LICENSE).
