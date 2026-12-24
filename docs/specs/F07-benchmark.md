@@ -16,6 +16,7 @@ Given one file from a real past commit, how many of the other files in that comm
   - **search, names only** just lists file names and match counts. It is the cheapest possible search and so the hardest to beat on tokens, though it shows no code and gives no reasons.
 - Run it from the target file (`--by file`) and from the smallest named piece of it that the commit changed (`--by symbol`). A commit that changed no named piece is left out of the second.
 - Report the share of files found anywhere in the output, and the share that made the main list, where each has a reason. Count tests separately too.
+- Leave out the code and lines that fill the rest of a brief's budget (ADR-0008), since they do not change which files are found.
 - Report recall, tokens used and sample size per repository, not only an overall average.
 - Tune weights on one set of commits and report results on a separate set.
 

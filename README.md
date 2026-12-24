@@ -32,7 +32,31 @@ src/payments.ts:1-3  async function sendRefund(orderId: string, amount: number) 
 
 also mentioned in: docs/refunds.md
 
-~207 of 1200 tokens | history: ok
+other lines with refundOrder
+src/api.ts:1: import { refundOrder } from './orders';
+src/api.ts:5: return Response.json(await refundOrder(id, amount));
+src/support.ts:1: import { refundOrder } from './orders';
+src/support.ts:4: return refundOrder(order.id, order.total);
+tests/orders.test.ts:1: import { refundOrder } from '../src/orders';
+tests/orders.test.ts:4: await expect(refundOrder('o1', 0)).rejects.toThrow();
+docs/refunds.md:3: `refundOrder` sends the money back to the original card.
+
+code of the items above
+src/api.ts:3-6
+export async function postRefund(req: Request) {
+  const { id, amount } = await req.json();
+  return Response.json(await refundOrder(id, amount));
+}
+src/support.ts:3-5
+export function refundInFull(order: { id: string; total: number }) {
+  return refundOrder(order.id, order.total);
+}
+src/payments.ts:1-3
+export async function sendRefund(orderId: string, amount: number) {
+  return fetch('https://payments.example/refunds', { method: 'POST', body: JSON.stringify({ orderId, amount }) });
+}
+
+~499 of 2500 tokens | history: ok
 ```
 
 Nothing in the code links `refundOrder` to `db/orders.sql`. Wakemap lists it because git history shows the two files change together.
@@ -67,7 +91,7 @@ To have the `wakemap` command for yourself, or for a shared `AGENTS.md`, run `np
 | Look up a name | `wakemap find refund` |
 | See how two things connect | `wakemap why postRefund sendRefund` |
 
-Answers stay within about 1,200 tokens by default. Within a conversation, code the agent has already seen is not sent again unless it changed.
+Answers stay within about 2,500 tokens by default. Within a conversation, code the agent has already seen is not sent again unless it changed.
 
 With the command installed you can run these yourself. `wakemap --help` lists the options.
 

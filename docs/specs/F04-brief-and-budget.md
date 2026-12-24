@@ -1,6 +1,6 @@
 # F04: Brief and token budget
 
-Status: done in v0.1.0, extended in v0.3.0
+Status: done in v0.1.0, extended in v0.3.0 and v0.4.0
 
 ## Behavior
 
@@ -19,16 +19,24 @@ The output has the target's source first, then other items by rank, each with lo
     also related: src/orders/export.ts, src/reports/daily.ts
     also mentioned in: docs/orders.md
 
-    ~640 of 1200 tokens | 4 lower-ranked items without detail | history: ok
+    other lines with createOrder
+    docs/orders.md:12: Call `createOrder` once per basket.
+
+    code of the items above
+    src/orders/controller.ts:18-31
+    <source lines>
+
+    ~640 of 2500 tokens | 4 lower-ranked items without detail | history: ok
 
 - **also related** lists the paths of items that did not fit in detail. **also mentioned in** lists files that contain the target's name as text, such as docs. Together they use at most 20% of the budget. For a method, its type's name must appear in the file too.
-- `--budget N` sets the limit. The default is 1,200 and the minimum is 200.
+- `--budget N` sets the limit. The default is 2,500 and the minimum is 200.
 - Tokens are estimated as characters divided by 3.5, and the whole output counts, including the footer. F07 checks this estimate against a real tokenizer.
 - Target source may use up to 60% of the budget, so there is always room for what to read next.
 - A test file names up to 4 of the tests that touch the target, with their lines.
 - A test file that names the target only as text, for example because it runs a command, joins the list as `test that mentions target`. At most 3 do, those with the most matching lines first, and they rank just below a direct code link (ADR-0007).
 - Three or more items from one file that are listed only because the target calls them share a line: `src/orders/service.ts  called by createOrder: total:12-18, LIMIT:4`. With `--json` they stay separate.
 - Items lose their detail whole, lowest rank first.
+- Whatever the list leaves of the budget goes first to single lines that name the target or a code-like word in the request (at most 14, and 20% of the budget), then to the code of listed items scoring 0.5 or more. Code is shown whole or not at all, and never twice in a session (ADR-0008).
 - `--json` prints the same content as data.
 
 ## Edge cases
@@ -45,3 +53,4 @@ The output has the target's source first, then other items by rank, each with lo
 3. An item with two signals outranks the same item with one.
 4. The same repository state gives identical output each time.
 5. With `--no-history`, no item cites history.
+6. Code beside the target matches the file on disk and never pushes an item off the list.
