@@ -39,23 +39,24 @@ Nothing in the code links `refundOrder` to `db/orders.sql`. Wakemap lists it bec
 
 ## Install
 
-You need git and [Node.js](https://nodejs.org) 22.13 or later, on macOS or Linux.
+You need git and [Node.js](https://nodejs.org) 22.13 or later, on Windows, macOS or Linux.
 
 ```sh
-npm install -g github:jesslyn-ctrl/wakemap
-wakemap install
+npx github:jesslyn-ctrl/wakemap install
 ```
 
-`wakemap install` adds the skill to the AI tools it finds, and asks before writing anything. Start a new session afterwards.
+This adds the skill and its program (about 5 MB) to the AI tools it finds, and asks before writing anything. Start a new session afterwards. To update, run it again.
 
 | Agent | How to use it |
 |---|---|
 | Claude Code | Just ask. It picks up the skill by itself. |
 | Codex | Start your request with `$wakemap`. |
 | Gemini CLI | The skill is installed, but I haven't tested it there yet. |
-| Others | Run `wakemap install --agents-md` and paste the output into your `AGENTS.md`. |
+| Others | Install the command below, run `wakemap install --agents-md`, and paste the output into your `AGENTS.md`. |
 
 The `AGENTS.md` snippet also gets Codex to use Wakemap without being told.
+
+To have the `wakemap` command for yourself, or for a shared `AGENTS.md`, run `npm install -g github:jesslyn-ctrl/wakemap`.
 
 ## What the skill can do
 
@@ -68,7 +69,7 @@ The `AGENTS.md` snippet also gets Codex to use Wakemap without being told.
 
 Answers stay within about 1,200 tokens by default. Within a conversation, code the agent has already seen is not sent again unless it changed.
 
-You can run the same commands yourself. `wakemap --help` lists the options.
+With the command installed you can run these yourself. `wakemap --help` lists the options.
 
 ## Good to know
 
@@ -80,9 +81,10 @@ You can run the same commands yourself. `wakemap --help` lists the options.
 ## Uninstall
 
 ```sh
-wakemap uninstall --cache
-npm uninstall -g wakemap
+npx github:jesslyn-ctrl/wakemap uninstall --cache
 ```
+
+If you also installed the command, run `npm uninstall -g wakemap`.
 
 ## More
 

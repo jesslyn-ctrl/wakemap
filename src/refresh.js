@@ -1,7 +1,6 @@
 // Brings the index up to date with the files on disk.
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { scan, isTest, MAX_BYTES } from './scan.js';
+import { scan, isTest, readText, MAX_BYTES } from './scan.js';
 import { parse, hashText } from './parse.js';
 import { getMeta, setMeta, removeFile, transaction, writer } from './store.js';
 
@@ -21,7 +20,7 @@ function diff(db, scanned) {
 async function load(root, f) {
   if (f.size > MAX_BYTES) return { status: 'skipped', hash: '', lines: 0, parsed: EMPTY };
   let text;
-  try { text = readFileSync(join(root, f.path), 'utf8'); } catch { return null; }
+  try { text = readText(join(root, f.path)); } catch { return null; }
   const hash = hashText(text);
   if (f.old?.hash === hash) return { same: true };
   const rows = text.split('\n');

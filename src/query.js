@@ -95,8 +95,9 @@ export function seeds(graph, text) {
  * @returns {{file: object} | {symbol: object} | {candidates: object[]} | {close: object[]}}
  */
 export function lookup(graph, text, cwd = '') {
-  const wanted = text.trim().replace(/^\.\//, '');
+  const wanted = text.trim().replaceAll('\\', '/').replace(/^\.\//, '');
   const asFile = (p) => {
+    if (p.startsWith('/')) return graph.paths.get(p.slice(1));
     const exact = graph.paths.get(cwd ? `${cwd}/${p}` : p) ?? graph.paths.get(p);
     if (exact || !/\.\w+$/.test(p)) return exact;
     const ends = [...graph.paths.values()].filter((f) => f.path.endsWith(`/${p}`));

@@ -1,7 +1,6 @@
 import { parseArgs } from 'node:util';
-import { realpathSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { findRoot } from './scan.js';
+import { findRoot, realPath } from './scan.js';
 import { openStore } from './store.js';
 import { refresh } from './refresh.js';
 import { Graph } from './resolve.js';
@@ -45,6 +44,14 @@ function number(text, name, fallback, min) {
   return n;
 }
 
+/** Rewrite a full path inside the repository as /path/from/root, which `lookup` understands. */
+export function fromRoot(root, text, windows = process.platform === 'win32') {
+  const plain = (s) => (windows ? s.replaceAll('\\', '/') : s);
+  const same = (s) => (windows ? s.toLowerCase() : s);
+  const [base, given] = [`${plain(root)}/`, plain(text.trim())];
+  return same(given).startsWith(same(base)) ? given.slice(base.length - 1) : text;
+}
+
 const place = (graph, s) => `${graph.files.get(s.file_id).path}:${s.start_line}-${s.end_line}`;
 const line = (graph, s) => `${place(graph, s)}  ${s.kind}  ${s.parent ? `[${s.parent}] ` : ''}${s.signature}`;
 
@@ -68,7 +75,8 @@ async function query(command, args, options, print) {
   const dir = resolve(options.dir ?? '.');
   let root;
   try { root = findRoot(dir); } catch { throw new Stop(2, `No such folder: ${dir}`); }
-  const cwd = relative(root, realpathSync(dir)).replaceAll('\\', '/');
+  const cwd = relative(root, realPath(dir)).replaceAll('\\', '/');
+  if (command !== 'find') args = args.map((text) => fromRoot(root, text));
   const db = openStore(root);
   try {
     await refresh(db, root);

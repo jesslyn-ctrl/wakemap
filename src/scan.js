@@ -1,7 +1,7 @@
 // Lists the source files of a repository. Never writes to it.
 import { execFileSync } from 'node:child_process';
-import { readdirSync, lstatSync, realpathSync, readFileSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
+import { readdirSync, lstatSync, realpathSync, readFileSync, existsSync } from 'node:fs';
+import { join, dirname, resolve, delimiter, isAbsolute } from 'node:path';
 
 const LANGS = {
   ts: 'typescript', mts: 'typescript', cts: 'typescript', tsx: 'tsx',
@@ -17,10 +17,25 @@ export function isTest(path) {
   return /\.(test|spec)\.[a-z]+$|(^|\/)(__tests__|tests?)\/|_test\.(go|py)$|(^|\/)test_[^/]*\.py$|Tests?\.java$/.test(path);
 }
 
+/** The full path of a program on the PATH, or null. Entries relative to the current folder do not count. */
+export function onPath(name, path = process.env.PATH ?? '') {
+  const dirs = path.split(delimiter).map((d) => d.replace(/^"(.*)"$/, '$1')).filter(isAbsolute);
+  return dirs.map((d) => join(d, name)).find((file) => existsSync(file)) ?? null;
+}
+
+/** Windows looks for programs in the current folder first, so a repository could supply its own git.exe. */
+export const GIT = process.platform === 'win32' ? onPath('git.exe') : 'git';
+
+/** The one true spelling of a path: links followed, and Windows short names written out. */
+export const realPath = (path) => realpathSync.native(path);
+
+/** Source text with Windows line endings made plain. */
+export const readText = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+
 /** Run git in `root`; returns stdout, or null when git fails. */
 export function git(root, args) {
   try {
-    return execFileSync('git', ['-C', root, ...args], {
+    return execFileSync(GIT, ['-C', root, ...args], {
       encoding: 'utf8', maxBuffer: 1 << 29, stdio: ['ignore', 'pipe', 'ignore'],
     });
   } catch {
@@ -31,7 +46,7 @@ export function git(root, args) {
 /** The repository root containing `dir`, or `dir` itself outside git. */
 export function findRoot(dir) {
   const top = git(dir, ['rev-parse', '--show-toplevel']);
-  return realpathSync(top ? top.replace(/\n$/, '') : resolve(dir));
+  return realPath(top ? top.replace(/\n$/, '') : resolve(dir));
 }
 
 function walk(root, rel = '', out = []) {
@@ -56,7 +71,7 @@ export function scan(root) {
   for (const path of paths) {
     if (/(^|\/)go\.mod$/.test(path)) {
       try {
-        const module = /^module\s+"?([^\s"]+)/m.exec(readFileSync(join(root, path), 'utf8'))?.[1];
+        const module = /^module\s+"?([^\s"]+)/m.exec(readText(join(root, path)))?.[1];
         if (module) goModules.push({ dir: path === 'go.mod' ? '' : dirname(path), module });
       } catch { /* listed but deleted from disk */ }
     }

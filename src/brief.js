@@ -1,6 +1,6 @@
 // Fits a ranked reading list into a token budget and formats it.
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readText } from './scan.js';
 import { label } from './query.js';
 import { rank } from './rank.js';
 import { mentions, searchNames } from './mentions.js';
@@ -16,7 +16,7 @@ const short = (text, max) => (text.length > max ? `${text.slice(0, max - 3)}...`
 
 function linesOf(root, path) {
   try {
-    const rows = readFileSync(join(root, path), 'utf8').split('\n');
+    const rows = readText(join(root, path)).split('\n');
     if (rows.at(-1) === '') rows.pop();
     return rows;
   } catch { return []; }

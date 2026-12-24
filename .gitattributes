@@ -1,0 +1,4 @@
+# Same bytes on every system, so checksums and the installer's signatures hold on Windows.
+* text=auto eol=lf
+*.wasm binary
+vendor/web-tree-sitter.js -text

@@ -231,7 +231,7 @@ test('a corrupt or outdated index is rebuilt', async () => {
   db.close();
 });
 
-test('a cache that cannot be written falls back to the temporary folder, then to memory', { skip: process.getuid?.() === 0 }, async () => {
+test('a cache that cannot be written falls back to the temporary folder, then to memory', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async () => {
   const root = repo({ 'a.ts': 'export const a = 1;' });
   const locked = tempDir();
   chmodSync(locked, 0o500);

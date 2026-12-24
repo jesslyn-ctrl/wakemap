@@ -2,8 +2,8 @@ import { tempDir, write, repo, CLI } from './helpers.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 
 const CLAUDE = '.claude/skills/wakemap/SKILL.md';
 const SHARED = '.agents/skills/wakemap/SKILL.md';
@@ -15,20 +15,20 @@ function homeWith(...tools) {
   return home;
 }
 
-const run = (home, ...args) => {
-  const env = { ...process.env, HOME: home, USERPROFILE: home, WAKEMAP_CACHE: join(home, 'cache') };
+const runWith = (extra, home, ...args) => {
+  const env = { ...process.env, HOME: home, USERPROFILE: home, WAKEMAP_CACHE: join(home, 'cache'), PATH: home, ...extra };
   delete env.CLAUDE_CONFIG_DIR;
   const r = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env });
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
+const run = (home, ...args) => runWith({ PATH: process.env.PATH }, home, ...args);
 const tree = (home) => readdirSync(home, { recursive: true }).sort();
 
 test('install then uninstall leaves the home folder as it was', () => {
   const home = homeWith('.claude', '.codex');
   const before = tree(home);
   assert.equal(run(home, 'install', '--yes').code, 0);
-  assert.ok(readFileSync(join(home, CLAUDE), 'utf8').startsWith(skill));
-  assert.equal(readFileSync(join(home, CLAUDE), 'utf8'), readFileSync(join(home, SHARED), 'utf8'));
+  assert.ok(existsSync(join(home, CLAUDE)) && existsSync(join(home, SHARED)));
   assert.equal(run(home, 'uninstall', '--yes').code, 0);
   assert.deepEqual(tree(home), before);
 });
@@ -45,7 +45,7 @@ test('nothing is written without consent', () => {
   const before = tree(home);
   const silent = run(home, 'install');
   assert.deepEqual([silent.code, tree(home)], [2, before]);
-  assert.match(silent.out, /will add .*SKILL\.md/);
+  assert.match(silent.out, /will add .*wakemap/);
   assert.deepEqual([run(home, 'install', '--dry-run').code, tree(home)], [0, before]);
   assert.match(run(home, 'install', '--agents-md').out, /wakemap brief/);
   assert.deepEqual(tree(home), before);
@@ -88,4 +88,56 @@ test('the skill is short, and its versions agree', () => {
   assert.match(skill, /^---\nname: wakemap\ndescription: .{50,1024}\n---\n/);
   const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
   assert.equal(json('../.claude-plugin/plugin.json').version, json('../package.json').version);
+});
+
+const APP = '.claude/skills/wakemap/app';
+
+test('the installed skill runs its own copy, with nothing on the PATH', () => {
+  const home = homeWith('.claude');
+  run(home, 'install', '--yes');
+  const text = readFileSync(join(home, CLAUDE), 'utf8');
+  assert.doesNotMatch(text, /(`|^ {4})wakemap (brief|find|why)/m);
+  const [, copy] = /^ {4}node "(.+?)" brief/m.exec(text);
+  assert.ok(!copy.includes('\\'));
+  const root = repo({ 'src/a.ts': 'export function hello() {}' });
+  const r = spawnSync(process.execPath, [copy, '-C', root, 'brief', 'hello'], { encoding: 'utf8' });
+  assert.match(r.stdout, /^target {2}src\/a\.ts:1-1/);
+  const again = spawnSync(process.execPath, [copy, 'install', '--yes'], { encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home } });
+  assert.deepEqual([again.status, /npx/.test(again.stderr)], [1, true]);
+});
+
+test('a damaged copy is repaired, and an edited one is left alone', () => {
+  const home = homeWith('.claude');
+  run(home, 'install', '--yes');
+  const file = join(home, APP, 'src/scan.js');
+  rmSync(file);
+  assert.match(run(home, 'install', '--yes').out, /will update/);
+  assert.match(run(home, 'install').out, /up to date/);
+  writeFileSync(file, '// mine');
+  assert.match(run(home, 'install', '--yes').out, /left alone/);
+  assert.match(run(home, 'uninstall', '--yes').out, /left alone/);
+  assert.equal(readFileSync(file, 'utf8'), '// mine');
+});
+
+test('files added next to the program survive uninstall', () => {
+  const home = homeWith('.claude');
+  run(home, 'install', '--yes');
+  write(home, { [`${APP}/src/notes.txt`]: 'mine' });
+  run(home, 'uninstall', '--yes');
+  assert.deepEqual(tree(join(home, APP)), ['src', join('src', 'notes.txt')]);
+});
+
+test('the snippet uses whichever command will work', () => {
+  const home = homeWith('.claude');
+  const none = runWith({}, home, 'install', '--agents-md');
+  assert.match(none.out, /`wakemap brief/);
+  assert.match(none.err, /npm install -g/);
+  run(home, 'install', '--yes');
+  const npx = join(home, 'node_modules', '.bin');
+  write(home, { 'node_modules/.bin/wakemap': '', 'global/wakemap': '' });
+  const viaNpx = runWith({ PATH: npx }, home, 'install', '--agents-md');
+  assert.match(viaNpx.out, /`node ".*app\/bin\/wakemap" brief/);
+  assert.match(viaNpx.err, /this computer/);
+  const global = runWith({ PATH: [npx, join(home, 'global')].join(delimiter) }, home, 'install', '--agents-md');
+  assert.match(global.out, /`wakemap brief/);
 });

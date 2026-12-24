@@ -1,12 +1,12 @@
 {
   "name": "wakemap",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A change-first code map for AI agents: what to read, and what else will move, before you edit.",
   "type": "module",
   "bin": { "wakemap": "bin/wakemap" },
   "files": ["bin", "src", "vendor", "skills", "LICENSE", "README.md", "CHANGELOG.md"],
   "engines": { "node": ">=22.13" },
-  "scripts": { "test": "node --test 'test/*.test.js'" },
+  "scripts": { "test": "node --test \"test/*.test.js\"" },
   "repository": { "type": "git", "url": "git+https://github.com/jesslyn-ctrl/wakemap.git" },
   "keywords": ["ai-agents", "agent-skills", "code-map", "claude-code", "codex", "gemini-cli", "tree-sitter"],
   "license": "MIT"

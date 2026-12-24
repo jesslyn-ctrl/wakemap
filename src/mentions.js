@@ -1,5 +1,6 @@
 // Finds files that mention a name in plain text, such as docs, changelogs and config.
 import { spawnSync } from 'node:child_process';
+import { GIT } from './scan.js';
 import { isCounted } from './history.js';
 
 const MAX_NAMES = 40;
@@ -31,8 +32,9 @@ export function mentions(root, groups) {
 }
 
 function grep(root, { names, all }) {
+  if (!GIT) return [];
   const args = ['-C', root, 'grep', '--untracked', '-c', '-z', '-I', '-w', '-F', ...(all ? ['--all-match'] : []), ...names.flatMap((n) => ['-e', n])];
-  const r = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const r = spawnSync(GIT, args, { encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.status !== 0) return []; // no match, or not a git repository
   return r.stdout.split('\n').filter(Boolean).map((row) => row.split('\0'))
     .map(([path, count]) => ({ path, count: Number(count) }));

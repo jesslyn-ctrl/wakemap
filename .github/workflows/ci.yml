@@ -10,13 +10,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest]
         node: ['22.13', '24']
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - name: The skill installs and runs the way people do it
+        shell: bash
+        run: |
+          export HOME="$RUNNER_TEMP/home" USERPROFILE="$RUNNER_TEMP/home"
+          mkdir -p "$HOME/.claude"
+          npx --yes --package "./$(npm pack --silent)" wakemap install --yes
+          eval "$(grep -m1 -o 'node ".*wakemap" ' "$HOME/.claude/skills/wakemap/SKILL.md") brief src/scan.js"
       - name: Vendored files match their checksums
+        shell: bash
         run: cd vendor && grep -E '^    [0-9a-f]{64}' README.md | sed 's/^    //' | shasum -a 256 -c -

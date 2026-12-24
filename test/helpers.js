@@ -2,12 +2,13 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'nod
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const dirs = [];
-process.on('exit', () => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+process.on('exit', () => dirs.forEach((d) => rmSync(d, { recursive: true, force: true, maxRetries: 3 })));
 
 export function tempDir() {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'wakemap-test-')));
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'wakemap-test-')));
   dirs.push(dir);
   return dir;
 }
@@ -15,7 +16,7 @@ export function tempDir() {
 // Every test process gets its own cache, never the user's.
 process.env.WAKEMAP_CACHE = tempDir();
 
-export const CLI = new URL('../bin/wakemap', import.meta.url).pathname;
+export const CLI = fileURLToPath(new URL('../bin/wakemap', import.meta.url));
 
 export function write(root, files) {
   for (const [path, text] of Object.entries(files)) {
