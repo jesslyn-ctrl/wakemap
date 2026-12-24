@@ -31,7 +31,8 @@ export function write(root, files) {
 }
 
 export function git(root, ...args) {
-  const config = ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null'];
+  const config = ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null',
+    '-c', 'maintenance.auto=false', '-c', 'gc.auto=0']; // no background cleanup changing files during a test
   return execFileSync('git', ['-C', root, ...config, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
