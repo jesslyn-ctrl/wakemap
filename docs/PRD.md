@@ -40,6 +40,7 @@ These were set before any measuring. See [BENCHMARK.md](BENCHMARK.md) for the ou
 - F05 Session memory
 - F06 Skill and installer
 - F07 Benchmark
+- F08 Agent evaluation
 
 ## Out of scope for v1
 

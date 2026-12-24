@@ -97,6 +97,38 @@ At 1,200 tokens, on the same commits:
 | function | 0.2.0 | 54.4% | 44.8% | 48.5% | 516 |
 | function | 0.3.0 | 54.4% | 46.4% | 52.3% | 508 |
 
+## Does it help an agent finish the work?
+
+**Not measurably, on small changes.** This is the first test with a real agent: 48 Claude Code sessions (2.1.358, Sonnet 5.6) with v0.3.0, on 2026-12-24. The method is in [F08](specs/F08-agent-evaluation.md).
+
+- **Success: no difference.** Every session passed, with and without the skill. The tasks were too easy to show one.
+- **Tokens and cost: no saving, and probably a small extra cost.** On the average code change, sessions with the skill used 19% more tokens and cost 12% more. Shuffling the results at random gives a token gap that large 12% of the time and a cost gap that large 4% of the time, so the direction is likely but the size is uncertain.
+- **Time: no clear difference.**
+- **The skill starts when it should.** It was used in 17 of 18 code changes and in none of the 6 small tasks that did not need it.
+
+| Task | Passed without / with | Tokens without → with | Cost without → with | Seconds without → with | Skill used |
+| --- | --- | --- | --- | --- | --- |
+| chi-color | 3 of 3 / 3 of 3 | 121k → 166k (+36%) | $0.10 → $0.13 (+29%) | 55 → 52 | 3 of 3 |
+| chi-allow | 3 of 3 / 3 of 3 | 226k → 437k (+94%) | $0.23 → $0.31 (+40%) | 96 → 97 | 3 of 3 |
+| gin-html | 3 of 3 / 3 of 3 | 209k → 266k (+27%) | $0.16 → $0.18 (+13%) | 39 → 44 | 3 of 3 |
+| hono-proto | 3 of 3 / 3 of 3 | 454k → 364k (−20%) | $0.32 → $0.29 (−10%) | 76 → 72 | 3 of 3 |
+| flask-cookie | 3 of 3 / 3 of 3 | 204k → 238k (+16%) | $0.18 → $0.20 (+10%) | 40 → 40 | 3 of 3 |
+| httpx-text | 3 of 3 / 3 of 3 | 145k → 127k (−12%) | $0.11 → $0.10 (−2%) | 36 → 26 | 2 of 3 |
+| quiet-question | 3 of 3 / 3 of 3 | 31k → 32k (+1%) | $0.03 → $0.03 (+2%) | 3 → 4 | 0 of 3 |
+| quiet-typo | 3 of 3 / 3 of 3 | 64k → 64k (−0%) | $0.04 → $0.04 (+1%) | 6 → 6 | 0 of 3 |
+| **All code changes** | 18 of 18 / 18 of 18 | 226k → 266k (+18%) | $0.18 → $0.20 (+11%) | 57 → 55 | 17 of 18 |
+| **Both quiet tasks** | 6 of 6 / 6 of 6 | 48k → 48k (+0%) | $0.04 → $0.04 (+1%) | 5 → 5 | 0 of 6 |
+
+Averages per session. Tokens count everything the model read or wrote in every step, most of it cached, so cost is the fairer measure. The percentages in the text give each task equal weight, so they differ slightly from the table.
+
+**Why there was no saving.** The brief was added to the agent's own reading and did not replace it. After a brief, agents usually still searched and opened whole files. Command output and files read came to about 8,200 tokens per session with the skill and 7,600 without.
+
+**What weakens this result:**
+
+- The sandbox refused some of the agents' scripted edits, 31 times without the skill and 30 with it. Agents then often made many small edits, which costs far more tokens. This hit both sides but adds a lot of noise.
+- The hono task was first graded as failed in all six sessions, three on each side. The request asked for the route to be rejected when it is added, but one hidden test expected a later rejection. That test file was removed and the saved work graded again. It does not change the comparison.
+- Six small changes in well-known projects say little about large or private codebases, where finding the right files is harder.
+
 ## Where Wakemap does worse
 
 - **express (48.3% against 79.6%).** Its code attaches functions to shared objects named `res`, `req` and `app`, and tests reach them through those variables. Wakemap cannot trace such calls, while a text search for `app` matches nearly every test.
@@ -105,7 +137,7 @@ At 1,200 tokens, on the same commits:
 
 ## Limits
 
-- This measures finding files. It does not show that agents finish tasks better or cheaper.
+- Apart from the agent sessions, this measures finding files, not finishing tasks.
 - Files changed in one commit stand in for "relevant files". That favors methods that use history.
 - The searches are simpler than what a skilled agent would do.
 - Ranking choices were made on 200 separate commits from the same eight projects. No commit is in both sets, but the projects are the same, so results elsewhere may differ.
@@ -119,3 +151,5 @@ Wakemap estimates tokens as characters divided by 3.5. For 320 briefs, the `o200
     node bench/run.js
 
 This clones the eight projects, at the commits pinned in `bench/repos.json`, into `.bench/` and takes several minutes. Add `--by symbol` to start from the changed function. The token estimate was checked on v0.1.0.
+
+The agent sessions have [their own guide](../evals/README.md). They use your Claude plan or API credit.

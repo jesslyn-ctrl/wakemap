@@ -2,6 +2,10 @@
 
 Each release lists the features it ships by F-number. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- F08: an evaluation with real Claude Code sessions, with and without the skill. On small changes it found no gain in success and no token saving.
+
 ## 0.3.0 - 2026-12-24
 
 - F04: tests that name the target without importing it now join the main list, with a reason (ADR-0007).
