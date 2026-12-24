@@ -1,6 +1,6 @@
 {
   "name": "wakemap",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A change-first code map for AI agents: what to read, and what else will move, before you edit.",
   "type": "module",
   "bin": { "wakemap": "bin/wakemap" },

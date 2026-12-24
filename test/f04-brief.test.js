@@ -143,3 +143,41 @@ test('an edit shows up in the very next brief', () => {
   commit(live, { 'a.ts': '\nexport function a() { return 2; }\n' });
   assert.match(run(live, 'a').out, /a\.ts:2-2[^]*return 2/);
 });
+
+test('a test that only names the target is listed with a reason, ahead of files that merely import it', () => {
+  const files = {
+    'src/ship.ts': 'export function shipOrder() {}\nexport function other() {}\n',
+    'src/index.ts': "export * from './ship';\n",
+    'test/cli.test.ts': "test('ships', () => { exec('shop shipOrder'); });\n",
+    'test/unit.test.ts': "import { shipOrder } from '../src/ship';\ntest('x', () => { shipOrder(); });\n",
+    'test/data/orders.md': 'shipOrder\n',
+  };
+  for (const n of ['a', 'b', 'c']) files[`test/more-${n}.test.ts`] = "exec('shipOrder');\nexec('shipOrder');\n";
+  const r = repo(files);
+  const { out } = run(r, 'shipOrder');
+  assert.match(out, /^test\/unit\.test\.ts:1-2 {2}file {2}tests shipOrder in line 2$/m); // a real link needs no mention
+  const mentioned = out.match(/^test\/\S+ {2}file {2}test that mentions shipOrder$/gm);
+  assert.equal(mentioned.length, 3); // most matches first, and the rest stay below
+  assert.match(out, /^also mentioned in: .*test\/cli\.test\.ts/m);
+  assert.match(out, /^also mentioned in: .*test\/data\/orders\.md/m);
+  assert.ok(out.indexOf('test that mentions') < out.indexOf('src/index.ts:1-1'));
+  assert.doesNotMatch(run(r, 'test/unit.test.ts').out, /test that mentions/);
+});
+
+test('helpers from one file share a line, and stay separate in --json', () => {
+  const names = Array.from({ length: 30 }, (_, i) => `helperNumber${i}`);
+  const r = repo({
+    'a.ts': `import { x, y } from './b';\n${names.map((n) => `const ${n} = () => 1;`).join('\n')}\nexport function main() {\n  x(); y();\n${names.map((n) => `  ${n}();`).join('\n')}\n}\n`,
+    'b.ts': 'export function x() {}\nexport function y() {\n}\n',
+  });
+  const { out } = run(r, 'a.ts:main', '--budget', '5000');
+  const lines = out.split('\n').filter((l) => l.startsWith('a.ts  called by main: '));
+  assert.ok(lines.length > 1 && lines.every((l) => l.length < 280));
+  assert.deepEqual(lines.flatMap((l) => l.split(': ')[1].split(', ')), names.map((n, i) => `${n}:${i + 2}`));
+  assert.match(out, /^b\.ts:2-3 {2}function y\(\) {2}called by main$/m); // two are not worth grouping
+  const json = data(r, 'a.ts:main', '--budget', '5000');
+  assert.equal(json.next.length, 32);
+  assert.ok(json.next.every((n) => n.name && n.start && n.reasons.length));
+  const small = data(r, 'a.ts:main', '--budget', '600');
+  assert.equal(small.next.length + small.leftOut, 32);
+});

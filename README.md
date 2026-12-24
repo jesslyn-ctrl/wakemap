@@ -76,7 +76,7 @@ With the command installed you can run these yourself. `wakemap --help` lists th
 - It reads TypeScript, JavaScript, Go, Python and Java.
 - It runs on your machine, needs no API key, and adds no files to your project. The index updates itself.
 - Links it is unsure about are marked `likely`. It can miss calls made through reflection or generated code, so do a text search before renaming or deleting something.
-- In a test on 320 past commits, it found 66% of the related files using about 820 tokens. Opening every grep match found 64% and took about 93,000. Listing only the names of grep matches also found 64%, for about 300. [Full results](docs/BENCHMARK.md)
+- In a test on 320 past commits, it found 66% of the related files using about 820 tokens. Opening every grep match found 64% and took about 93,000. Listing only the names of grep matches also found 64%, for about 300. Starting from one function instead of a whole file, Wakemap found 54% and the grep list 43%. [Full results](docs/BENCHMARK.md)
 
 ## Uninstall
 

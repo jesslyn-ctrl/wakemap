@@ -1,6 +1,6 @@
 # F04: Brief and token budget
 
-Status: done in v0.1.0
+Status: done in v0.1.0, extended in v0.3.0
 
 ## Behavior
 
@@ -26,6 +26,8 @@ The output has the target's source first, then other items by rank, each with lo
 - Tokens are estimated as characters divided by 3.5, and the whole output counts, including the footer. F07 checks this estimate against a real tokenizer.
 - Target source may use up to 60% of the budget, so there is always room for what to read next.
 - A test file names up to 4 of the tests that touch the target, with their lines.
+- A test file that names the target only as text, for example because it runs a command, joins the list as `test that mentions target`. At most 3 do, those with the most matching lines first, and they rank just below a direct code link (ADR-0007).
+- Three or more items from one file that are listed only because the target calls them share a line: `src/orders/service.ts  called by createOrder: total:12-18, LIMIT:4`. With `--json` they stay separate.
 - Items lose their detail whole, lowest rank first.
 - `--json` prints the same content as data.
 

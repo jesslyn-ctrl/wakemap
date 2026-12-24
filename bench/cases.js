@@ -52,8 +52,19 @@ function search(dir, names, target) {
     .filter(([p]) => p !== target).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
 }
 
-/** @returns {Promise<object[]>} one row per method and budget: `{method, budget, recall, tokens}` */
-export async function measure(dir, c, budgets, keep = () => {}) {
+/** The smallest named piece of the target file that the commit changed, or null when it changed none. */
+function changedSymbol(dir, c, symbols) {
+  const hunks = [...git(dir, 'diff', '-U0', '--no-ext-diff', c.parent, c.commit, '--', c.target).matchAll(/^@@ -(\d+)(?:,(\d+))?/gm)];
+  for (const [, start, count = '1'] of hunks) {
+    const around = symbols.filter((s) => s.name.length > 2 && s.start_line <= Number(start) && s.end_line >= Number(start) + Math.max(0, count - 1));
+    if (around.length) return around.sort((a, b) => a.end_line - a.start_line - (b.end_line - b.start_line) || a.id - b.id)[0];
+  }
+  return null;
+}
+
+/** @returns {Promise<object[]>} one row per method and budget: `{method, budget, recall, tokens}`, plus `main` and `tests` for
+ * the share of all files, and of test files, that made the main list with a reason */
+export async function measure(dir, c, budgets, by = 'file', keep = () => {}) {
   const db = openStore(dir);
   try {
     await refresh(db, dir);
@@ -61,18 +72,23 @@ export async function measure(dir, c, budgets, keep = () => {}) {
     const history = await loadHistory(db, dir);
     const file = graph.paths.get(c.target);
     if (!file) return [];
+    const symbol = by === 'symbol' ? changedSymbol(dir, c, graph.symbolsIn(file.id)) : null;
+    if (by === 'symbol' && !symbol) return [];
     const rows = [];
+    const tests = c.answers.filter(isTest);
     const off = { status: 'unavailable', reason: 'turned off' };
     for (const budget of budgets) {
       for (const [method, h] of [['wakemap', history], ['wakemap, no history', off]]) {
-        const { text, data } = brief(graph, dir, [{ file }], { budget, history: h, session: openSession(db, null) });
+        const { text, data } = brief(graph, dir, [symbol ? { symbol } : { file }], { budget, history: h, session: openSession(db, null) });
         keep(text);
-        rows.push({ method, budget, recall: score(new Set([...data.next, ...data.also].map((n) => n.path)), c.answers), tokens: estimate(text) });
+        const main = new Set(data.next.map((n) => n.path));
+        rows.push({ method, budget, recall: score(new Set([...main, ...data.also.map((n) => n.path)]), c.answers), tokens: estimate(text),
+          main: score(main, c.answers), tests: tests.length ? score(main, tests) : null });
       }
     }
     const symbols = graph.symbolsIn(file.id).filter((s) => !s.parent && s.name.length > 2);
     const exported = symbols.filter((s) => s.exported);
-    const names = [...new Set((exported.length ? exported : symbols).map((s) => s.name))].filter((n) => n !== 'default');
+    const names = symbol ? [symbol.name] : [...new Set((exported.length ? exported : symbols).map((s) => s.name))].filter((n) => n !== 'default');
     const hits = search(dir, names, c.target);
     for (const budget of [...budgets, Infinity]) {
       const listed = new Set();

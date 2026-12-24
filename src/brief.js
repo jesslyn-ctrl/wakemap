@@ -10,6 +10,8 @@ export const MIN_BUDGET = 200;
 export const DEFAULT_BUDGET = 1200;
 const SOURCE_SHARE = 0.6; // of the budget, so there is always room for what to read next
 const ALSO_SHARE = 0.2; // of the budget, for paths alone
+const MIN_GROUP = 3; // helpers that share a line
+const MAX_GROUP = 240; // characters of names on that line
 
 export const estimate = (text) => Math.ceil(text.length / CHARS_PER_TOKEN);
 const short = (text, max) => (text.length > max ? `${text.slice(0, max - 3)}...` : text);
@@ -34,12 +36,36 @@ function describeTarget(graph, target) {
     key: `${path}#${label(s)}#${s.kind}`, members: graph.members(s) };
 }
 
+const span = (s) => (s.start_line === s.end_line ? `${s.start_line}` : `${s.start_line}-${s.end_line}`);
+
+/** Join helpers from one file with one reason into groups; every other item stays alone. Keeps the order of first appearance. */
+function grouped(items) {
+  const keyOf = (i) => (i.helper ? `${i.path}\0${i.reasons[0]}` : null);
+  const sizes = Map.groupBy(items, keyOf);
+  const open = new Map();
+  const out = [];
+  for (const item of items) {
+    const key = keyOf(item);
+    if (key === null || sizes.get(key).length < MIN_GROUP) { out.push({ items: [item] }); continue; }
+    const text = `${label(item.symbol)}:${span(item.symbol)}`;
+    let group = open.get(key);
+    if (!group || group.text.length + text.length + 2 > MAX_GROUP) {
+      open.set(key, group = { items: [], text: '' });
+      out.push(group);
+    }
+    group.text += (group.text && ', ') + text;
+    group.items.push(item);
+  }
+  return out;
+}
+
 /**
  * @param {object[]} targets lookups, most important first
  * @returns {{text: string, data: object}}
  */
 export function brief(graph, root, targets, { budget = DEFAULT_BUDGET, history, session, skipped = 0 }) {
-  const { items, ambiguous } = rank(graph, targets, { history: history.status !== 'unavailable' });
+  const inText = mentions(root, searchNames(graph, targets));
+  const { items, ambiguous } = rank(graph, targets, { history: history.status !== 'unavailable', inText });
   const maxChars = Math.floor(budget * CHARS_PER_TOKEN);
   const out = [];
   let used = 0;
@@ -103,7 +129,6 @@ export function brief(graph, root, targets, { budget = DEFAULT_BUDGET, history, 
   }
 
   // Files worth knowing about that get a path but no detail.
-  const inText = mentions(root, searchNames(graph, targets)).map((m) => m.path);
   const known = new Set(targets.map((t) => (t.file ?? graph.files.get(t.symbol.file_id)).path));
   const alsoLimit = Math.floor(maxChars * ALSO_SHARE);
   const tail = (rest) => {
@@ -111,7 +136,7 @@ export function brief(graph, root, targets, { budget = DEFAULT_BUDGET, history, 
     const rows = [];
     const picked = [];
     let left = Math.min(alsoLimit, room() - 1);
-    for (const [title, why, paths] of [['also related: ', 'related', rest.map((i) => i.path)], ['also mentioned in: ', 'text', inText]]) {
+    for (const [title, why, paths] of [['also related: ', 'related', rest.map((i) => i.path)], ['also mentioned in: ', 'text', inText.map((m) => m.path)]]) {
       const fresh = [];
       left -= title.length + 1;
       for (const path of paths) {
@@ -128,24 +153,27 @@ export function brief(graph, root, targets, { budget = DEFAULT_BUDGET, history, 
   };
   const reserve = cost(tail(items).rows);
 
+  const units = grouped(items);
   let shown = 0;
-  for (const item of items) {
+  const entry = (item, s, end) => ({ path: item.path, start: s ? s.start_line : 1, end, name: s ? label(s) : null, signature: s?.signature ?? null, score: Number(item.score.toFixed(3)), reasons: item.reasons });
+  for (const { items: [item, ...others], text } of units) {
     const s = item.symbol;
     const end = s ? s.end_line : graph.paths.get(item.path)?.lines ?? linesOf(root, item.path).length;
     if (!end) { shown++; continue; } // listed by history but empty or gone from disk
-    const row = `${item.path}:${s ? s.start_line : 1}-${end}  ${s ? short(s.signature, 90) : 'file'}  ${item.reasons.join('; ')}`;
+    const row = others.length ? `${item.path}  ${item.reasons[0]}: ${text}` : `${item.path}:${s ? s.start_line : 1}-${end}  ${s ? short(s.signature, 90) : 'file'}  ${item.reasons.join('; ')}`;
     const rows = data.next.length ? [row] : ['', 'read next', row];
     if (cost(rows) > room() - reserve) break;
     push(...rows);
     shown++;
-    data.next.push({ path: item.path, start: s ? s.start_line : 1, end, name: s ? label(s) : null, signature: s?.signature ?? null, score: Number(item.score.toFixed(3)), reasons: item.reasons });
+    data.next.push(entry(item, s, end), ...others.map((o) => entry(o, o.symbol, o.symbol.end_line)));
   }
 
-  const also = tail(items.slice(shown));
+  const rest = units.slice(shown).flatMap((u) => u.items);
+  const also = tail(rest);
   if (also.rows.length) push('', ...also.rows);
   data.also = also.picked;
 
-  const left = items.length - shown;
+  const left = rest.length;
   let last = footer(left);
   const total = Math.ceil((used + 1 + last.length) / CHARS_PER_TOKEN);
   last = last.replace(`~${budget}`, `~${total}`);

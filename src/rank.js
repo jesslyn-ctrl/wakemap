@@ -1,17 +1,21 @@
 // Combines code links, tests and history into one ordered reading list.
 import { label } from './query.js';
 import { changesWith } from './history.js';
+import { isTest, langOf } from './scan.js';
 
 export const WEIGHTS = {
   call: 0.8, use: 0.8, inherit: 0.8, test: 0.7, history: 0.7, callee: 0.6, type: 0.5, usedType: 0.5, importer: 0.4, second: 0.3,
+  mention: 0.55, // below a callee: text is weaker evidence than a code link
 };
+const MAX_MENTIONS = 3;
 const VERB = { call: 'calls', use: 'uses', inherit: 'extends', type: 'uses type' };
 
 /**
  * @param {object[]} targets lookups: `{file}` or `{symbol}`
+ * @param {{path: string}[]} options.inText files that name a target in plain text, best first
  * @returns {{items: object[], ambiguous: number}} each item: `{path, symbol, score, reasons}`
  */
-export function rank(graph, targets, { history = true } = {}) {
+export function rank(graph, targets, { history = true, inText = [] } = {}) {
   const items = new Map();
   const inside = new Set();
   const targetFiles = new Map(); // file -> the imported names that matter, or null for all
@@ -87,6 +91,13 @@ export function rank(graph, targets, { history = true } = {}) {
     }
   }
 
+  // Tests that reach the target without importing it, such as by running a command, still name it.
+  if (![...targetFiles.keys()].some((f) => f.is_test)) {
+    const tests = inText.filter(({ path }) => isTest(path) && langOf(path) && !spots.has(path)).slice(0, MAX_MENTIONS);
+    const names = groups.map((g) => g.name ?? g.file.path.split('/').pop());
+    for (const { path } of tests) signal({ path }, null, 'mention', WEIGHTS.mention, `test that mentions ${groups.some((g) => g.whole) ? 'names from ' : ''}${names.join(' or ')}`);
+  }
+
   const at = (path) => {
     const all = [...spots.get(path)].sort((a, b) => a[1] - b[1]).map(([spot]) => spot); // certain ones first
     return ` in ${all.slice(0, 4).join(', ')}${all.length > 4 ? ` and ${all.length - 4} more` : ''}`;
@@ -94,6 +105,7 @@ export function rank(graph, targets, { history = true } = {}) {
   const list = [...items.values()].map((item) => ({
     path: item.path, symbol: item.symbol, score: scoreOf(item),
     reasons: [...item.signals].sort(([, a], [, b]) => b.weight - a.weight).map(([type, s]) => (type === 'test' ? s.reason + at(item.path) : s.reason)),
+    helper: item.signals.size === 1 && item.signals.has('out'),
   }));
   list.sort((a, b) => b.score - a.score || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
     || (a.symbol?.start_line ?? 0) - (b.symbol?.start_line ?? 0) || (label(a.symbol ?? { name: '' }) < label(b.symbol ?? { name: '' }) ? -1 : 1));

@@ -2,6 +2,12 @@
 
 Each release lists the features it ships by F-number. Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.3.0 - 2026-12-24
+
+- F04: tests that name the target without importing it now join the main list, with a reason (ADR-0007).
+- F04: helpers from one file share a line instead of taking one each.
+- F07: the benchmark can start from a changed function, and reports what reaches the main list.
+
 ## 0.2.0 - 2026-12-24
 
 - F06: one setup command, `npx github:jesslyn-ctrl/wakemap install`. The program now travels inside the skill, so a global install is optional (ADR-0006).

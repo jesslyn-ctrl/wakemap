@@ -30,6 +30,7 @@ Pick a short random id once per conversation, such as `k7f2`, and pass it to eve
 
 - Every line gives a location and the reason it is listed. Open only the line ranges you need.
 - `calls`, `called by`, `extends` and `tests` come from the code itself.
+- `test that mentions X` found the name as text only. Open it to see whether it really covers X.
 - `likely` marks a guess based on names. Check it before relying on it.
 - `changed together in 8 of 10 commits` is a habit seen in git, not a dependency. Consider whether that file needs a matching change.
 - A brief can miss links made through reflection, configuration or generated code. Before renaming or deleting something, also run a plain text search for its name.

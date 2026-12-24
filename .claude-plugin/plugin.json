@@ -1,6 +1,6 @@
 {
   "name": "wakemap",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A change-first code map: what to read, and what else will move, before you edit.",
   "author": { "name": "jesslyn-ctrl" },
   "homepage": "https://github.com/jesslyn-ctrl/wakemap",

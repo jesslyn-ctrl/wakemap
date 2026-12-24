@@ -70,6 +70,7 @@ Each signal gives an item a weight from 0 to 1:
 - test that references the target: 0.7
 - changes together: 0.7 x confidence
 - direct callee: 0.6
+- test file that names the target only as text: 0.55, at most 3 files
 - code that names the target only as a type, or a type the target uses: 0.5
 - file that imports the target: 0.4
 - caller of a calling function: 0.3
