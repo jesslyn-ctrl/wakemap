@@ -28,4 +28,4 @@ jobs:
           eval "$(grep -m1 -o 'node ".*wakemap" ' "$HOME/.claude/skills/wakemap/SKILL.md") brief src/scan.js"
       - name: Vendored files match their checksums
         shell: bash
-        run: cd vendor && grep -E '^    [0-9a-f]{64}' README.md | sed 's/^    //' | shasum -a 256 -c -
+        run: cd vendor && grep -E '^    [0-9a-f]{64}' README.md | sed 's/^    //' | sha256sum -c -
