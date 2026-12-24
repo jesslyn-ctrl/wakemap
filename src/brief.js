@@ -3,13 +3,15 @@ import { join } from 'node:path';
 import { readText } from './scan.js';
 import { label } from './query.js';
 import { rank } from './rank.js';
-import { mentions, searchNames } from './mentions.js';
+import { lineNames, mentionLines, mentions, searchNames } from './mentions.js';
 
 export const CHARS_PER_TOKEN = 3.5;
 export const MIN_BUDGET = 200;
-export const DEFAULT_BUDGET = 1200;
+export const DEFAULT_BUDGET = 2500;
 const SOURCE_SHARE = 0.6; // of the budget, so there is always room for what to read next
 const ALSO_SHARE = 0.2; // of the budget, for paths alone
+const LINE_SHARE = 0.2; // of the budget, for single lines that name the target
+const CODE_SCORE = 0.5; // items below this are too weakly linked for their code to be worth the room
 const MIN_GROUP = 3; // helpers that share a line
 const MAX_GROUP = 240; // characters of names on that line
 
@@ -61,9 +63,11 @@ function grouped(items) {
 
 /**
  * @param {object[]} targets lookups, most important first
+ * @param {string} options.asked the request as typed, for names that are not symbols
+ * @param {boolean} options.code false leaves out the code and lines that fill the rest of the budget
  * @returns {{text: string, data: object}}
  */
-export function brief(graph, root, targets, { budget = DEFAULT_BUDGET, history, session, skipped = 0 }) {
+export function brief(graph, root, targets, { budget = DEFAULT_BUDGET, history, session, skipped = 0, asked = '', code = true }) {
   const inText = mentions(root, searchNames(graph, targets));
   const { items, ambiguous } = rank(graph, targets, { history: history.status !== 'unavailable', inText });
   const maxChars = Math.floor(budget * CHARS_PER_TOKEN);
@@ -168,11 +172,43 @@ export function brief(graph, root, targets, { budget = DEFAULT_BUDGET, history, 
     data.next.push(entry(item, s, end), ...others.map((o) => entry(o, o.symbol, o.symbol.end_line)));
   }
 
+  // What is left of the budget goes to lines that name the target, then to code the agent would otherwise open next.
+  const fill = () => {
+    const ranges = data.targets.filter((t) => t.source !== undefined || t.state === 'same').map((t) => ({ ...t }));
+    const covers = (path, start, end = start) => ranges.some((r) => r.path === path && r.start <= end && start <= r.end);
+    data.lines = [];
+    data.code = [];
+    const names = lineNames(targets, asked);
+    let linesLeft = Math.floor(maxChars * LINE_SHARE);
+    for (const hit of mentionLines(root, names, [...known, ...inText.map((m) => m.path)])) {
+      if (covers(hit.path, hit.line)) continue;
+      const rows = [...(data.lines.length ? [] : ['', `other lines with ${names.join(' or ')}`]), `${hit.path}:${hit.line}: ${short(hit.text, 120)}`];
+      if (cost(rows) > Math.min(linesLeft, room())) break;
+      push(...rows);
+      linesLeft -= cost(rows);
+      data.lines.push(hit);
+    }
+    for (const { symbol: s, path, score } of items) {
+      if (!s || score < CODE_SCORE || covers(path, s.start_line, s.end_line)) continue;
+      const key = `${path}#${label(s)}#${s.kind}`;
+      if (session.state(key, s.hash) === 'same') continue;
+      const source = linesOf(root, path).slice(s.start_line - 1, s.end_line);
+      const rows = [...(data.code.length ? [] : ['', 'code of the items above']), `${path}:${s.start_line}-${s.end_line}`, ...source];
+      if (!source.length || cost(rows) > room()) continue;
+      push(...rows);
+      session.record(key, s.hash);
+      const piece = { path, start: s.start_line, end: s.end_line, name: label(s), source: source.join('\n') };
+      data.code.push(piece);
+      ranges.push(piece);
+    }
+  };
+
   const rest = units.slice(shown).flatMap((u) => u.items);
   const also = tail(rest);
   if (also.rows.length) push('', ...also.rows);
   data.also = also.picked;
 
+  if (code) fill();
   const left = rest.length;
   let last = footer(left);
   const total = Math.ceil((used + 1 + last.length) / CHARS_PER_TOKEN);

@@ -39,3 +39,31 @@ function grep(root, { names, all }) {
   return r.stdout.split('\n').filter(Boolean).map((row) => row.split('\0'))
     .map(([path, count]) => ({ path, count: Number(count) }));
 }
+
+const MAX_HITS = 60; // a name on more lines than this is too common to help
+const MAX_LINES = 14; // shared by all names
+
+/** The names worth showing line by line: code-like words in the request that are not symbols, such as a setting, then the targets. */
+export function lineNames(targets, asked = '') {
+  const own = targets.filter((t) => t.symbol).map((t) => t.symbol.name);
+  const words = (asked.match(/[A-Za-z_$][\w$]*/g) ?? []).filter((w) => /[a-z][A-Z]|[A-Za-z]_\w/.test(w) && !own.includes(w));
+  return [...new Set([...words, ...own])].filter((n) => n.length > 3).slice(0, 4);
+}
+
+/** Lines that contain these names as whole words. Files in `first` come before others. */
+export function mentionLines(root, names, first = []) {
+  const place = (p) => (first.includes(p) ? first.indexOf(p) : first.length);
+  const seen = new Set();
+  const lists = (GIT ? names : []).map((name) => {
+    const r = spawnSync(GIT, ['-C', root, 'grep', '--untracked', '-n', '-z', '-I', '-w', '-F', '-e', name], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    if (r.status !== 0) return [];
+    const hits = r.stdout.split('\n').filter(Boolean).map((row) => row.split('\0')).filter(([path]) => isCounted(path));
+    if (hits.length > MAX_HITS) return [];
+    return hits.map(([path, line, ...text]) => ({ path, line: Number(line), text: text.join(' ').trim() }))
+      .sort((a, b) => place(a.path) - place(b.path)); // stable, so git's order decides the rest
+  }).filter((hits) => hits.length);
+  return lists.flatMap((hits) => hits.filter(({ path, line }) => {
+    const key = `${path}\0${line}`;
+    return !seen.has(key) && seen.add(key);
+  }).slice(0, Math.ceil(MAX_LINES / lists.length)));
+}

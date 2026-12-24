@@ -1,4 +1,4 @@
-// Usage: EVAL_HOME=... node evals/run.mjs --runs 3 [--task id] [--jobs 4] [--model sonnet] [--name results]
+// Usage: EVAL_HOME=... node evals/run.mjs --runs 3 [--task id] [--jobs 4] [--set small|large] [--model sonnet] [--name results]
 // Starts real Claude Code sessions, with and without the skill, and grades what each leaves behind. This costs tokens.
 import { spawn } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -9,6 +9,7 @@ import { HOME, applyReal, env, git, grade, tasks, workspace } from './lib.mjs';
 const { values: o } = parseArgs({ options: {
   runs: { type: 'string', default: '3' }, task: { type: 'string' }, jobs: { type: 'string', default: '4' },
   model: { type: 'string', default: 'sonnet' }, name: { type: 'string', default: 'results' },
+  set: { type: 'string', default: 'large' },
 } });
 const out = join(HOME, `${o.name}.jsonl`);
 const done = new Set(existsSync(out) ? readFileSync(out, 'utf8').trim().split('\n').map((l) => { const r = JSON.parse(l); return `${r.task} ${r.arm} ${r.run}`; }) : []);
@@ -36,9 +37,10 @@ function session(task, arm, run) {
   const index = join(dir, '..', 'index'); // empty for every session, so building it counts
   mkdirSync(index);
   const args = ['-p', task.prompt, '--model', o.model, '--setting-sources', 'project', '--strict-mcp-config', '--no-session-persistence',
+    '--allowedTools', 'Bash', // the sandbox is the limit, so no command is refused for lack of a person to ask
     '--permission-mode', 'acceptEdits', '--settings', JSON.stringify(settings(index)), '--disallowedTools', OFF.join(','), '--max-budget-usd', '2', '--output-format', 'stream-json', '--verbose'];
   return new Promise((resolve) => {
-    const child = spawn('claude', args, { cwd: dir, env: { ...env, GOCACHE: join(HOME, 'gocache'), ...(arm === 'with' && { WAKEMAP_CACHE: index }), ...(task.repo === 'flask' && { PYTHONPATH: join(dir, 'src') }), ...(task.repo === 'httpx' && { PYTHONPATH: dir }) }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('claude', args, { cwd: dir, env: { ...env, GOCACHE: join(HOME, 'gocache'), ...(arm === 'with' && { WAKEMAP_CACHE: index }), ...(task.repo === 'flask' && { PYTHONPATH: join(dir, 'src') }), ...(['httpx', 'django'].includes(task.repo) && { PYTHONPATH: dir }) }, stdio: ['ignore', 'pipe', 'pipe'] });
     let text = '';
     child.stdout.on('data', (d) => { text += d; });
     child.stderr.on('data', (d) => { text += d; });
@@ -76,7 +78,7 @@ function summarize(task, arm, run, { dir, events }) {
 
 const queue = [];
 for (let run = 1; run <= Number(o.runs); run++) for (const task of tasks) for (const arm of run % 2 ? ['with', 'without'] : ['without', 'with']) {
-  if ((!o.task || o.task === task.id) && !done.has(`${task.id} ${arm} ${run}`)) queue.push([task, arm, run]);
+  if ((o.task ? o.task === task.id : o.set === task.set) && !done.has(`${task.id} ${arm} ${run}`)) queue.push([task, arm, run]);
 }
 await Promise.all(Array.from({ length: Number(o.jobs) }, async () => {
   for (let next = queue.shift(); next; next = queue.shift()) {

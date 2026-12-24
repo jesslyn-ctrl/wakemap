@@ -53,7 +53,15 @@ test('entries expire after 24 hours', () => {
 });
 
 test('code that was too long to show is not remembered as shown', () => {
-  const root = repo({ 'a.ts': `export function one() {\n${'  step();\n'.repeat(400)}}\n` });
+  const root = repo({ 'a.ts': `export function one() {\n${'  step();\n'.repeat(1000)}}\n` });
   run(root, 'one', '--session', 's');
   assert.match(run(root, 'one', '--session', 's'), /too long to show/);
+});
+
+test('code shown beside a target counts as shown', () => {
+  const root = repo({ 'a.ts': "import { two } from './b';\nexport function one() { return two(); }\n", 'b.ts': 'export function two() {\n  return 2;\n}\n' });
+  assert.match(run(root, 'one', '--session', 's'), /return 2/);
+  const again = run(root, 'two', '--session', 's');
+  assert.match(again, /shown earlier, unchanged: b\.ts:1-3/);
+  assert.doesNotMatch(again, /return 2/);
 });

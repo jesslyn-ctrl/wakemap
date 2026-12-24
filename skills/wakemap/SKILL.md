@@ -9,7 +9,7 @@ description: Run this first, before grep or opening files, when you plan to chan
 
     wakemap brief <file | symbol | question> --session <id>
 
-It answers "I am about to change X: what must I read, and what else will move?" in about 1,200 tokens, and replaces the usual round of searching and opening files. It runs locally and keeps its own index up to date, so there is nothing to build first.
+It answers "I am about to change X: what must I read, and what else will move?" in at most 2,500 tokens, and replaces the usual round of searching and opening files. It runs locally and keeps its own index up to date, so there is nothing to build first.
 
 ## Commands
 
@@ -17,7 +17,15 @@ It answers "I am about to change X: what must I read, and what else will move?" 
 - `wakemap find <text>`: locate a symbol when you only know part of its name.
 - `wakemap why <A> <B>`: see the chain that connects two symbols or files.
 
-Name one symbol among several with `Parent.name` or `path:name`. Add `--budget 2500` when a brief leaves out items you need.
+Name one symbol among several with `Parent.name` or `path:name`. Add `--budget 5000` when a brief leaves out code you need.
+
+## After a brief
+
+**Do not open or search for what it already shows.** The code in a brief is the file's current text, complete and unshortened, so you can edit from it.
+
+- If something is missing, open only the line ranges listed under `read next`, not whole files.
+- If your edit tool insists on reading a file first, read just the lines you will change.
+- Run a second brief only for a symbol the first one did not cover.
 
 ## Session id
 
@@ -28,7 +36,8 @@ Pick a short random id once per conversation, such as `k7f2`, and pass it to eve
 
 ## Reading the result
 
-- Every line gives a location and the reason it is listed. Open only the line ranges you need.
+- Every line under `read next` gives a location and the reason it is listed.
+- `code of the items above` is the source of the closest ones. `other lines with X` is what a text search for X would find first.
 - `calls`, `called by`, `extends` and `tests` come from the code itself.
 - `test that mentions X` found the name as text only. Open it to see whether it really covers X.
 - `likely` marks a guess based on names. Check it before relying on it.

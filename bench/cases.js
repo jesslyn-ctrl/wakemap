@@ -79,7 +79,7 @@ export async function measure(dir, c, budgets, by = 'file', keep = () => {}) {
     const off = { status: 'unavailable', reason: 'turned off' };
     for (const budget of budgets) {
       for (const [method, h] of [['wakemap', history], ['wakemap, no history', off]]) {
-        const { text, data } = brief(graph, dir, [symbol ? { symbol } : { file }], { budget, history: h, session: openSession(db, null) });
+        const { text, data } = brief(graph, dir, [symbol ? { symbol } : { file }], { budget, history: h, session: openSession(db, null), code: false });
         keep(text);
         const main = new Set(data.next.map((n) => n.path));
         rows.push({ method, budget, recall: score(new Set([...main, ...data.also.map((n) => n.path)]), c.answers), tokens: estimate(text),

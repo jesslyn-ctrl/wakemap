@@ -45,7 +45,23 @@ db/orders.sql:1-2  file  changed together in 4 of 4 commits
 src/service.test.ts:1-2  file  tests createOrder in line 2
 src/api.ts:3-3  function route()  calls post
 
-~156 of 1200 tokens | history: ok`);
+other lines with createOrder
+src/api.ts:1: import { createOrder } from './service';
+src/api.ts:2: export function post() { createOrder('1'); }
+src/bulk.ts:1: import { createOrder } from './service';
+src/bulk.ts:2: export const all = () => ['1'].map(createOrder);
+src/service.test.ts:1: import { createOrder } from './service';
+src/service.test.ts:2: test('x', () => { createOrder('1'); });
+
+code of the items above
+src/store.ts:1-1
+export function save(id: string, n: number) { return 3; }
+src/api.ts:2-2
+export function post() { createOrder('1'); }
+src/bulk.ts:2-2
+export const all = () => ['1'].map(createOrder);
+
+~332 of 2500 tokens | history: ok`);
 });
 
 test('two signals outrank one', () => {
@@ -180,4 +196,22 @@ test('helpers from one file share a line, and stay separate in --json', () => {
   assert.ok(json.next.every((n) => n.name && n.start && n.reasons.length));
   const small = data(r, 'a.ts:main', '--budget', '600');
   assert.equal(small.next.length + small.leftOut, 32);
+});
+
+test('leftover budget goes to whole pieces of code, never at the cost of the list', () => {
+  const files = { 'a.ts': `import { small, large } from './b';\nexport function start() {\n  small();\n  large();\n}\n`,
+    'b.ts': `export function small() {\n  return 1;\n}\nexport function large() {\n${'  step();\n'.repeat(300)}}\n` };
+  const app = repo(files);
+  const tight = data(app, 'start', '--budget', '400');
+  assert.deepEqual(tight.next.map((n) => n.name).sort(), ['large', 'small']);
+  assert.deepEqual(tight.code.map((c) => c.name), ['small'], 'code that does not fit is left out, not cut');
+  assert.equal(tight.code[0].source, files['b.ts'].split('\n').slice(0, 3).join('\n'));
+  assert.deepEqual(data(app, 'start').code.map((c) => c.name).sort(), ['large', 'small']);
+});
+
+test('a setting that is not a symbol is still found by its lines', () => {
+  const app = repo({ 'app.py': 'DEFAULTS = {\n    "COOKIE_SAMESITE": None,\n}\n\ndef get_samesite(config):\n    return config["COOKIE_SAMESITE"]\n',
+    'docs/config.md': 'Use `COOKIE_SAMESITE` to set it.\n' });
+  const { lines } = data(app, 'COOKIE_SAMESITE get_samesite');
+  assert.deepEqual(lines.map((l) => `${l.path}:${l.line}`), ['app.py:2', 'docs/config.md:1'], 'and not the line already shown as source');
 });

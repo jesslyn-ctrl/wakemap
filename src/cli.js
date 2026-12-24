@@ -126,7 +126,7 @@ async function query(command, args, options, print) {
     const history = options['no-history'] ? { status: 'unavailable', reason: 'turned off' } : await loadHistory(db, root);
     const session = openSession(db, options.session, { fresh: options.fresh });
     const skipped = db.prepare("SELECT count(*) n FROM files WHERE status IN ('skipped', 'failed')").get().n;
-    const result = brief(graph, root, targets, { budget, history, session, skipped });
+    const result = brief(graph, root, targets, { budget, history, session, skipped, asked: text });
     return print(options.json ? JSON.stringify(result.data) : result.text);
   } finally {
     db.close();

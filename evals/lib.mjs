@@ -34,7 +34,7 @@ export function applyReal(task, dir, { all = false } = {}) {
 
 /** Run the hidden tests in `dir`. */
 export function grade(task, dir) {
-  const python = { flask: 'src', httpx: '.' }[task.repo];
-  const r = spawnSync(task.test, { cwd: dir, shell: true, encoding: 'utf8', timeout: 90_000, env: { ...env, ...(python && { PYTHONPATH: join(dir, python) }) } });
+  const python = { flask: 'src', httpx: '.', django: '.' }[task.repo];
+  const r = spawnSync(task.test, { cwd: dir, shell: true, encoding: 'utf8', timeout: 240_000, env: { ...env, ...(python && { PYTHONPATH: join(dir, python) }) } });
   return { passed: r.status === 0, log: `${r.stdout}${r.stderr}` };
 }
