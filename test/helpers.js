@@ -5,7 +5,12 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dirs = [];
-process.on('exit', () => dirs.forEach((d) => rmSync(d, { recursive: true, force: true, maxRetries: 3 })));
+process.on('exit', () => dirs.forEach((d) => {
+  try { rmSync(d, { recursive: true, force: true }); } catch (error) {
+    // Windows will not delete an index that a test still has open. It is in the temporary folder either way.
+    if (process.platform !== 'win32') throw error;
+  }
+}));
 
 export function tempDir() {
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'wakemap-test-')));
@@ -42,3 +47,6 @@ export function repo(files = {}) {
   if (Object.keys(files).length) commit(root, files, 'initial');
   return root;
 }
+
+/** A name with everything awkward that this system allows; Windows forbids quotes. */
+export const ODD_NAME = process.platform === 'win32' ? "ordre été 'x'.ts" : 'ordre été "x".ts';

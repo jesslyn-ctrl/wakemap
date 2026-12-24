@@ -1,4 +1,4 @@
-import { repo, tempDir, commit, write, git } from './helpers.js';
+import { repo, tempDir, commit, write, git, ODD_NAME } from './helpers.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openStore, getMeta } from '../src/store.js';
@@ -69,7 +69,7 @@ test('a shallow clone is partial', async () => {
 
 test('renamed files are dropped and unusual names survive', async () => {
   const root = repo();
-  const odd = 'ordre été "x".ts';
+  const odd = ODD_NAME;
   for (let i = 0; i < 3; i++) change(root, i, 'a.ts', 'old.ts', odd);
   git(root, 'mv', 'old.ts', 'new.ts');
   git(root, 'commit', '-qm', 'rename');
